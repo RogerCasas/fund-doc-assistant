@@ -20,6 +20,15 @@ Inspired by public announcements of AI fund assistants for private bankers. Not 
 ## Results
 _Coming in milestone 5:_ retrieval hit rate, answer correctness, citation accuracy and refusal accuracy on a 50-question CA/ES/EN eval set.
 
+Early retrieval check (M3, 23 KIDs, 20 eval questions that name fetched funds, k = 5 per fund):
+
+| Retriever | Fund recall@k | Section hit@k |
+|---|---|---|
+| BM25 over the whole corpus | 0.79 | 0.65 |
+| Fund-name routing + BM25 | 1.00 | 0.95 |
+
+These questions were also used to tune the cross-language term map, so the numbers are optimistic. A held-out set comes with the full eval.
+
 ## Demo
 _Coming in milestone 6: a 2-minute GIF._
 
@@ -28,6 +37,13 @@ _Coming in milestone 6: a 2-minute GIF._
 pip install -e ".[dev]"
 uvicorn fund_doc_assistant.main:app --reload   # http://localhost:8000/docs
 pytest -q && ruff check .
+```
+Build the corpus and try retrieval (KIDs are downloaded to your machine, never committed):
+```bash
+python scripts/fetch.py            # download KIDs listed in data/manifest.csv
+python scripts/build_chunks.py     # pages -> data/chunks.jsonl
+python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"
+python scripts/eval_retrieval.py   # recall / section hit on data/eval/retrieval.csv
 ```
 With Docker:
 ```bash
