@@ -14,7 +14,7 @@ F12,Vanguard Global Stock Index Fund,EUR Acc,IE00B03HD191,Vanguard,index MSCI Wo
 F13,Vanguard Euro Government Bond Index Fund,EUR Acc,IE0007472990,Vanguard,index euro govt bonds,es,manager,https://fund-docs.vanguard.com/ie0007472990_priipskid_es.pdf,2026-09-29,3,3,Spanish-market KID
 F14,Fondo Naranja Monetario FI,,ES0113589008,Mutuactivos,money market (VNAV),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0113589008,2026-01-31,1,1,
 F15,Vanguard Emerging Markets Stock Index Fund,EUR Acc,IE0031786696,Vanguard,index MSCI EM,es,manager,https://fund-docs.vanguard.com/ie0031786696_priipskid_es.pdf,2026-09-29,4,5,Spanish-market KID
-F16,Amundi Index MSCI Emerging Markets,AE-C,LU0996177134,Amundi,index MSCI EM,es,manager,https://www.amundi.com/globaldistributor/dl/doc/kid-priips/LU0996177134/SPA/ESP,,,,"now Amundi Core MSCI Emerging Markets; same URL pattern as F09, first fetch will confirm"
+F16,Amundi Index MSCI Emerging Markets,AE-C,LU0996177134,Amundi,index MSCI EM,es,manager,,,,,now Amundi Core MSCI Emerging Markets; KID to locate: amundi.com kid-priips/<ISIN>/SPA/ESP returned 404 on 2026-12-13
 F17,Vanguard U.S. 500 Stock Index Fund,EUR Acc,IE0032126645,Vanguard,index S&P 500,es,manager,https://fund-docs.vanguard.com/ie0032126645_priipskid_es.pdf,2026-09-29,4,5,Spanish-market KID
 F18,Fidelity S&P 500 Index Fund,P-Acc-EUR,IE00BYX5MX67,Fidelity,index S&P 500,en,manager,,,,,KID to locate: Fidelity site only serves the 2022 UCITS KIID and a factsheet
 F19,Vanguard Global Bond Index Fund,EUR Hedged Acc,IE00B18GC888,Vanguard,index global bonds (hedged),es,manager,https://fund-docs.vanguard.com/ie00b18gc888_priipskid_es.pdf,2026-09-29,2,3,Spanish-market KID

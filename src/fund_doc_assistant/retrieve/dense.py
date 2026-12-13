@@ -18,6 +18,7 @@ PLAN
 import hashlib
 import json
 import math
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -62,6 +63,12 @@ def ollama_embedder(model: str = DEFAULT_MODEL, url: str = OLLAMA_URL) -> Embedd
         try:
             with urllib.request.urlopen(request, timeout=300) as response:
                 return json.loads(response.read())["embeddings"]
+        except urllib.error.HTTPError as error:
+            if error.code == 404:  # Ollama is up but doesn't have this model
+                raise RuntimeError(
+                    f"Ollama has no model {model!r}. Run `ollama pull {model}` first."
+                ) from error
+            raise RuntimeError(f"Ollama embedding failed ({error}).") from error
         except OSError as error:
             raise RuntimeError(
                 f"Ollama embedding failed ({error}). Is Ollama running, and did you "
