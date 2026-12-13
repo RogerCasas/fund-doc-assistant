@@ -1,0 +1,21 @@
+qid,lang,question,fund_ids,sections
+1,ca,Quin és l'indicador de risc (SRI) del fons Cobas Internacional?,F01,risks
+2,es,¿Cuál es el periodo de mantenimiento recomendado de Cobas Renta?,F02,holding|risks|product
+3,en,What are the ongoing costs of azValor Internacional per year?,F03,costs
+4,ca,El fons Bestinver Internacional cobra comissió d'entrada o de sortida?,F04,costs|unknown
+5,es,¿Qué objetivo de inversión tiene Bestinver Renta?,F05,product|header|unknown
+6,en,Who is the management company and the depositary of Magallanes European Equity?,F06,product|header|other
+7,ca,"En l'escenari desfavorable, quant podria recuperar un inversor de 10.000 € a Cartesio X al cap del període recomanat?",F07,risks
+8,es,¿En qué divisa está denominado Cartesio Y y existe riesgo de tipo de cambio?,F08,product|risks
+11,es,"Compara los costes corrientes de Cobas Internacional, azValor Internacional y iShares Developed World Index en una tabla.",F01;F03;F11,costs
+12,ca,Quin d'aquests dos fons té més risc segons el SRI: Cobas Renta o Vanguard Global Stock Index?,F02;F12,risks
+26,ca,Quin índex replica el fons Vanguard Global Stock Index i amb quin mètode (físic o sintètic)?,F12,product
+27,en,"What is the minimum recommended holding period for Vanguard Euro Government Bond Index, and is there a penalty for leaving earlier?",F13,holding|risks
+29,en,"In the stress scenario, what could an investor get back after 1 year from €10,000 in Cobas Renta?",F02,risks
+30,ca,El fons iShares Developed World Index reparteix dividends o els reinverteix?,F11,product|header
+31,es,¿A quién puede dirigirse un partícipe de Bestinver Internacional para presentar una reclamación?,F04,complaints|unknown
+32,en,Which type of retail investor is Cartesio X intended for?,F07,product
+33,es,¿Puede Vanguard Emerging Markets Stock Index perder todo el capital invertido?,F15,risks|default
+35,ca,Hi ha algun risc rellevant que no reculli l'indicador de risc de Fondo Naranja Monetario?,F14,risks
+36,es,"Haz una tabla comparando SRI, costes corrientes y periodo recomendado de Cartesio X y Cartesio Y.",F07;F08,risks|costs|holding
+40,es,Compara el escenario favorable a 5 años de Cobas Internacional y azValor Internacional.,F01;F03,risks
