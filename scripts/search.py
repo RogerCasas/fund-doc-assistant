@@ -3,7 +3,7 @@ Try the retriever from the command line.
 
 PLAN
   Load data/chunks.jsonl and the fund names from the manifest, build the retriever
-  (hybrid by default; --retriever bm25 works without Ollama),
+  (dense by default, the best in the M3 eval; --retriever bm25 works without Ollama),
   and print the top hits for a question with fund, page and section, so you can see
   what the assistant would cite.
   Run:  python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"  [--k 5] [--retriever bm25]
@@ -30,7 +30,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("question")
     parser.add_argument("--k", type=int, default=5)
-    parser.add_argument("--retriever", choices=KINDS, default="hybrid")
+    parser.add_argument("--retriever", choices=KINDS, default="dense")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="Ollama embedding model")
     args = parser.parse_args()
 
