@@ -121,3 +121,74 @@ def test_routed_search_covers_each_fund():
     index = BM25Index(corpus(), fund_names=NAMES)
     hits = search(index, "Costes de Alpha Renta y Alpha Internacional", NAMES, k_per_fund=2)
     assert {hits[0].chunk["fund_id"], hits[1].chunk["fund_id"]} == {"F01", "F02"}
+
+
+# ----- dense and hybrid (fake embedder, no Ollama needed) -----
+
+from fund_doc_assistant.retrieve.bm25 import Hit  # noqa: E402
+from fund_doc_assistant.retrieve.build import build_retriever  # noqa: E402
+from fund_doc_assistant.retrieve.dense import DenseIndex, prefixes  # noqa: E402
+from fund_doc_assistant.retrieve.hybrid import HybridIndex, rrf  # noqa: E402
+
+VOCAB = ["riesgo", "risk", "costes", "costs", "alpha", "renta", "internacional", "cartesio"]
+
+
+# GOAL:   a deterministic stand-in for an embedding model.
+# HOW:    count vocabulary words; "risk"/"riesgo" share a dimension, as a real
+#         multilingual model would place them close together.
+# RESULT: a function with the Embedder signature, plus a call log.
+def fake_embedder(log: list[int]):
+    def embed(texts: list[str]) -> list[list[float]]:
+        log.append(len(texts))
+        out = []
+        for t in texts:
+            words = tokenize(t)
+            v = [float(sum(w == x for w in words)) for x in VOCAB]
+            v[0] += v[1]  # risk ≈ riesgo
+            v[2] += v[3]  # costs ≈ costes
+            out.append(v[:1] + v[2:3] + v[4:] or [0.0])
+        return out
+
+    return embed
+
+
+# GOAL:   dense search finds the meaning match and caches chunk embeddings.
+# HOW:    English "risk" question over Spanish chunks; build twice with one cache file.
+# RESULT: an F02 risk chunk first; the second build embeds nothing new.
+def test_dense_index_search_and_cache(tmp_path):
+    log: list[int] = []
+    cache = tmp_path / "emb.json"
+    index = DenseIndex(corpus(), fake_embedder(log), cache_path=cache, fund_names=NAMES)
+    assert index.newly_embedded == 6
+    hit = index.search("risk", top_k=1, fund_ids={"F02"})[0]
+    assert hit.chunk["chunk_id"] == "F02-p1-1"
+    again = DenseIndex(corpus(), fake_embedder(log), cache_path=cache, fund_names=NAMES)
+    assert again.newly_embedded == 0
+
+
+# GOAL:   model-specific input formats.
+# RESULT: Qwen3 gets an instruction, E5 gets query/passage prefixes, bge-m3 none.
+def test_prefixes():
+    assert prefixes("qwen3-embedding:0.6b")[0].startswith("Instruct:")
+    assert prefixes("jeffh/intfloat-multilingual-e5-large") == ("query: ", "passage: ")
+    assert prefixes("bge-m3") == ("", "")
+
+
+# GOAL:   RRF rewards chunks that both rankings like.
+# HOW:    A is 1st and 2nd; B is 2nd and absent; C is absent and 1st.
+# RESULT: A first.
+def test_rrf():
+    a, b, c = ({"chunk_id": x} for x in "ABC")
+    fused = rrf([[Hit(a, 9), Hit(b, 5)], [Hit(c, 0.9), Hit(a, 0.8)]])
+    assert [h.chunk["chunk_id"] for h in fused][0] == "A"
+    assert len(fused) == 3
+
+
+# GOAL:   hybrid works through the router like the single retrievers.
+# RESULT: a comparison question returns both named funds.
+def test_hybrid_through_router(tmp_path):
+    log: list[int] = []
+    hybrid = build_retriever("hybrid", corpus(), NAMES, tmp_path, embed=fake_embedder(log))
+    assert isinstance(hybrid, HybridIndex)
+    hits = search(hybrid, "Costes de Alpha Renta y Alpha Internacional", NAMES, k_per_fund=2)
+    assert {hits[0].chunk["fund_id"], hits[1].chunk["fund_id"]} == {"F01", "F02"}

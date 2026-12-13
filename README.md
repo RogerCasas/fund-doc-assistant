@@ -27,7 +27,7 @@ Early retrieval check (M3, 23 KIDs, 20 eval questions that name fetched funds, k
 | BM25 over the whole corpus | 0.79 | 0.65 |
 | Fund-name routing + BM25 | 1.00 | 0.95 |
 
-These questions were also used to tune the cross-language term map, so the numbers are optimistic. A held-out set comes with the full eval.
+These questions were also used to tune the cross-language term map, so the numbers are optimistic. `data/eval/retrieval.csv` now also has held-out questions (added after tuning, several naming no fund); dense and hybrid results with a local embedding model come next.
 
 ## Demo
 _Coming in milestone 6: a 2-minute GIF._
@@ -42,8 +42,9 @@ Build the corpus and try retrieval (KIDs are downloaded to your machine, never c
 ```bash
 python scripts/fetch.py            # download KIDs listed in data/manifest.csv
 python scripts/build_chunks.py     # pages -> data/chunks.jsonl
-python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"
-python scripts/eval_retrieval.py   # recall / section hit on data/eval/retrieval.csv
+ollama pull bge-m3                 # local embedding model (~1.2 GB), free, runs offline
+python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"     # hybrid by default
+python scripts/eval_retrieval.py   # compares bm25 / dense / hybrid, with and without routing
 ```
 With Docker:
 ```bash

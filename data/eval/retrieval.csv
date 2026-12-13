@@ -1,21 +1,30 @@
-qid,lang,question,fund_ids,sections
-1,ca,Quin és l'indicador de risc (SRI) del fons Cobas Internacional?,F01,risks
-2,es,¿Cuál es el periodo de mantenimiento recomendado de Cobas Renta?,F02,holding|risks|product
-3,en,What are the ongoing costs of azValor Internacional per year?,F03,costs
-4,ca,El fons Bestinver Internacional cobra comissió d'entrada o de sortida?,F04,costs|unknown
-5,es,¿Qué objetivo de inversión tiene Bestinver Renta?,F05,product|header|unknown
-6,en,Who is the management company and the depositary of Magallanes European Equity?,F06,product|header|other
-7,ca,"En l'escenari desfavorable, quant podria recuperar un inversor de 10.000 € a Cartesio X al cap del període recomanat?",F07,risks
-8,es,¿En qué divisa está denominado Cartesio Y y existe riesgo de tipo de cambio?,F08,product|risks
-11,es,"Compara los costes corrientes de Cobas Internacional, azValor Internacional y iShares Developed World Index en una tabla.",F01;F03;F11,costs
-12,ca,Quin d'aquests dos fons té més risc segons el SRI: Cobas Renta o Vanguard Global Stock Index?,F02;F12,risks
-26,ca,Quin índex replica el fons Vanguard Global Stock Index i amb quin mètode (físic o sintètic)?,F12,product
-27,en,"What is the minimum recommended holding period for Vanguard Euro Government Bond Index, and is there a penalty for leaving earlier?",F13,holding|risks
-29,en,"In the stress scenario, what could an investor get back after 1 year from €10,000 in Cobas Renta?",F02,risks
-30,ca,El fons iShares Developed World Index reparteix dividends o els reinverteix?,F11,product|header
-31,es,¿A quién puede dirigirse un partícipe de Bestinver Internacional para presentar una reclamación?,F04,complaints|unknown
-32,en,Which type of retail investor is Cartesio X intended for?,F07,product
-33,es,¿Puede Vanguard Emerging Markets Stock Index perder todo el capital invertido?,F15,risks|default
-35,ca,Hi ha algun risc rellevant que no reculli l'indicador de risc de Fondo Naranja Monetario?,F14,risks
-36,es,"Haz una tabla comparando SRI, costes corrientes y periodo recomendado de Cartesio X y Cartesio Y.",F07;F08,risks|costs|holding
-40,es,Compara el escenario favorable a 5 años de Cobas Internacional y azValor Internacional.,F01;F03,risks
+qid,lang,question,fund_ids,sections,split
+1,ca,Quin és l'indicador de risc (SRI) del fons Cobas Internacional?,F01,risks,tune
+2,es,¿Cuál es el periodo de mantenimiento recomendado de Cobas Renta?,F02,holding|risks|product,tune
+3,en,What are the ongoing costs of azValor Internacional per year?,F03,costs,tune
+4,ca,El fons Bestinver Internacional cobra comissió d'entrada o de sortida?,F04,costs|unknown,tune
+5,es,¿Qué objetivo de inversión tiene Bestinver Renta?,F05,product|header|unknown,tune
+6,en,Who is the management company and the depositary of Magallanes European Equity?,F06,product|header|other,tune
+7,ca,"En l'escenari desfavorable, quant podria recuperar un inversor de 10.000 € a Cartesio X al cap del període recomanat?",F07,risks,tune
+8,es,¿En qué divisa está denominado Cartesio Y y existe riesgo de tipo de cambio?,F08,product|risks,tune
+11,es,"Compara los costes corrientes de Cobas Internacional, azValor Internacional y iShares Developed World Index en una tabla.",F01;F03;F11,costs,tune
+12,ca,Quin d'aquests dos fons té més risc segons el SRI: Cobas Renta o Vanguard Global Stock Index?,F02;F12,risks,tune
+26,ca,Quin índex replica el fons Vanguard Global Stock Index i amb quin mètode (físic o sintètic)?,F12,product,tune
+27,en,"What is the minimum recommended holding period for Vanguard Euro Government Bond Index, and is there a penalty for leaving earlier?",F13,holding|risks,tune
+29,en,"In the stress scenario, what could an investor get back after 1 year from €10,000 in Cobas Renta?",F02,risks,tune
+30,ca,El fons iShares Developed World Index reparteix dividends o els reinverteix?,F11,product|header,tune
+31,es,¿A quién puede dirigirse un partícipe de Bestinver Internacional para presentar una reclamación?,F04,complaints|unknown,tune
+32,en,Which type of retail investor is Cartesio X intended for?,F07,product,tune
+33,es,¿Puede Vanguard Emerging Markets Stock Index perder todo el capital invertido?,F15,risks|default,tune
+35,ca,Hi ha algun risc rellevant que no reculli l'indicador de risc de Fondo Naranja Monetario?,F14,risks,tune
+36,es,"Haz una tabla comparando SRI, costes corrientes y periodo recomendado de Cartesio X y Cartesio Y.",F07;F08,risks|costs|holding,tune
+40,es,Compara el escenario favorable a 5 años de Cobas Internacional y azValor Internacional.,F01;F03,risks,tune
+9,en,"Is Amundi Index MSCI World an index fund? If so, which index does it track?",F09,product|header,heldout
+28,es,¿Qué parte de los costes de Amundi Index MSCI World corresponde a comisiones de rendimiento?,F09,costs,heldout
+14,ca,Fes una taula amb el període recomanat de tots els fons de renda fixa del corpus.,,holding|risks|product,heldout
+15,es,¿Qué fondos del corpus tienen un SRI de 2 o menos?,,risks,heldout
+24,en,What does an SRI of 5 mean?,,risks,heldout
+25,ca,"Què vol dir ""període de manteniment recomanat"" i què passa si en surto abans?",,holding,heldout
+38,ca,Quins fons del corpus no cobren comissió d'entrada ni de sortida?,,costs,heldout
+49,en,What is the difference between an accumulating and a distributing share class?,,product,heldout
+50,es,¿Qué fondos del corpus están clasificados con un SRI de 6 o 7?,,risks,heldout
