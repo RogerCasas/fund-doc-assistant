@@ -7,17 +7,17 @@ F05,Bestinver Renta FI,R,ES0114675004,Bestinver,euro mixed fixed income,es,cnmv,
 F06,Magallanes European Equity FI,P,ES0159259029,Magallanes Value Investors,European equity,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?nif=V87171005&vista=3&com=0,2025-12-31,4,5,
 F07,Cartesio X FI,,ES0116567035,Cartesio Inversiones,conservative mixed,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0116567035,2025-12-31,2,3,performance fee
 F08,Cartesio Y FI,,ES0182527038,Cartesio Inversiones,global equity-heavy,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0182527038,2025-12-31,3,3,
-F09,Amundi Index MSCI World,AE-C,LU0996182563,Amundi,index MSCI World,en,manager,,,,,KID to locate; check current name (Amundi Core range)
-F10,Fidelity MSCI World Index Fund,P-Acc-EUR,IE00BYX5NX33,Fidelity,index MSCI World,en,manager,,,,,KID to locate
-F11,iShares Developed World Index Fund (IE),D Acc EUR,IE00BD0NCM55,BlackRock,index MSCI World,en,manager,,,,,ISIN to confirm; KID to locate
-F12,Vanguard Global Stock Index Fund,EUR Acc,IE00B03HD191,Vanguard,index MSCI World,en,manager,https://fund-docs.vanguard.com/ie00b03hd191_priipskid_chen.pdf,2026-09-29,4,5,Swiss English KID; check for a Spanish-market KID
-F13,Vanguard Euro Government Bond Index Fund,EUR Acc,IE0007472990,Vanguard,index euro govt bonds,en,manager,,,,,KID to locate
+F09,Amundi Index MSCI World,AE-C,LU0996182563,Amundi,index MSCI World,en,manager,,,,,KID to locate: amundi.com kid-priips/<ISIN>/SPA/ESP pattern not yet verified
+F10,Fidelity MSCI World Index Fund,P-Acc-EUR,IE00BYX5NX33,Fidelity,index MSCI World,en,manager,,,,,KID to locate: Fidelity site only serves the 2022 UCITS KIID and a factsheet
+F11,iShares Developed World Index Fund (IE),D Acc EUR,IE00BD0NCM55,BlackRock,index MSCI World,en,manager,https://www.ishares.com/gls-download/literature/kiid/eu_priips-ishares-developed-world-index-fund-ie-class-d-acc-eur-ch-ie00bd0ncm55-en.pdf,2026-04-15,4,5,ISIN confirmed on iShares page; English KID (CH site)
+F12,Vanguard Global Stock Index Fund,EUR Acc,IE00B03HD191,Vanguard,index MSCI World,es,manager,https://fund-docs.vanguard.com/ie00b03hd191_priipskid_es.pdf,2026-09-29,4,5,Spanish-market KID
+F13,Vanguard Euro Government Bond Index Fund,EUR Acc,IE0007472990,Vanguard,index euro govt bonds,es,manager,https://fund-docs.vanguard.com/ie0007472990_priipskid_es.pdf,2026-09-29,3,3,Spanish-market KID
 F14,Fondo Naranja Monetario FI,,ES0113589008,Mutuactivos,money market (VNAV),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0113589008,2026-01-31,1,1,
-F15,Vanguard Emerging Markets Stock Index Fund,EUR Acc,IE0031786696,Vanguard,index MSCI EM,en,manager,,,,,KID to locate
-F16,Amundi Index MSCI Emerging Markets,AE-C,LU0996177134,Amundi,index MSCI EM,en,manager,,,,,now Amundi Core MSCI Emerging Markets; KID to locate
-F17,Vanguard U.S. 500 Stock Index Fund,EUR Acc,IE0032126645,Vanguard,index S&P 500,en,manager,,,,,KID to locate
-F18,Fidelity S&P 500 Index Fund,P-Acc-EUR,IE00BYX5MX67,Fidelity,index S&P 500,en,manager,,,,,KID to locate
-F19,Vanguard Global Bond Index Fund,EUR Hedged Acc,IE00B18GC888,Vanguard,index global bonds (hedged),en,manager,,,,,KID to locate
+F15,Vanguard Emerging Markets Stock Index Fund,EUR Acc,IE0031786696,Vanguard,index MSCI EM,es,manager,https://fund-docs.vanguard.com/ie0031786696_priipskid_es.pdf,2026-09-29,4,5,Spanish-market KID
+F16,Amundi Index MSCI Emerging Markets,AE-C,LU0996177134,Amundi,index MSCI EM,en,manager,,,,,now Amundi Core MSCI Emerging Markets; KID to locate: amundi.com kid-priips/<ISIN>/SPA/ESP pattern not yet verified
+F17,Vanguard U.S. 500 Stock Index Fund,EUR Acc,IE0032126645,Vanguard,index S&P 500,es,manager,https://fund-docs.vanguard.com/ie0032126645_priipskid_es.pdf,2026-09-29,4,5,Spanish-market KID
+F18,Fidelity S&P 500 Index Fund,P-Acc-EUR,IE00BYX5MX67,Fidelity,index S&P 500,en,manager,,,,,KID to locate: Fidelity site only serves the 2022 UCITS KIID and a factsheet
+F19,Vanguard Global Bond Index Fund,EUR Hedged Acc,IE00B18GC888,Vanguard,index global bonds (hedged),es,manager,https://fund-docs.vanguard.com/ie00b18gc888_priipskid_es.pdf,2026-09-29,2,3,Spanish-market KID
 F20,Creand Gescapital Activa FI,,ES0174193005,Gesalcalá (Creand group),flexible global,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0174193005,2025-12-31,3,5,
 F21,Sigma Investment House Capital FI,,ES0161992005,Andbank Wealth Management (Andbank group),flexible global,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0161992005,2026-01-01,3,5,
 F22,Alisio Cartera ISR FI,R,ES0180709000,Tressis Gestión (MoraBanc group),ESG fund of funds (SFDR art. 8),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?nif=V87983243&vista=3&com=0,2025-12-31,3,3,
