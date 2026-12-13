@@ -13,7 +13,8 @@ PLAN
 import re
 
 from fund_doc_assistant.ingest.chunk import normalise
-from fund_doc_assistant.retrieve.bm25 import BM25Index, Hit
+from fund_doc_assistant.retrieve.bm25 import Hit
+from fund_doc_assistant.retrieve.hybrid import Retriever
 
 # Words that appear in many fund names and don't identify one.
 GENERIC = {"fund", "fi", "index", "ie", "fondo", "fons", "the", "de", "u", "s"}
@@ -51,10 +52,11 @@ def find_funds(question: str, fund_names: dict[str, str]) -> list[str]:
 
 # GOAL:   the retrieval entry point used by the API and the eval.
 # HOW:    named funds → top k_per_fund inside each, merged round-robin so every fund
-#         is represented near the top; no named fund → plain corpus-wide BM25.
+#         is represented near the top; no named fund → a corpus-wide search.
+#         Works with any retriever (BM25, dense or hybrid).
 # RESULT: list of Hit, best first.
 def search(
-    index: BM25Index, question: str, fund_names: dict[str, str], k_per_fund: int = 5
+    index: Retriever, question: str, fund_names: dict[str, str], k_per_fund: int = 5
 ) -> list[Hit]:
     funds = [
         f for f in find_funds(question, fund_names) if any(c["fund_id"] == f for c in index.chunks)
