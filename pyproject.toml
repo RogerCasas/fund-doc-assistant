@@ -12,6 +12,7 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168",
     "uvicorn[standard]>=0.56",
+    "pypdf>=7.3",
 ]
 
 [project.optional-dependencies]
@@ -19,6 +20,7 @@ dev = [
     "httpx2>=2.18",   # needed by FastAPI's TestClient
     "pytest>=9.2",
     "ruff>=0.17",
+    "fpdf2>=2.9",    # builds small PDFs for tests
 ]
 
 [tool.setuptools.packages.find]

@@ -13,3 +13,4 @@ dist/
 
 # Fund documents are fetched locally from public sources, never committed (see SCOPE / data/README.md)
 data/pdfs/
+data/pages/
