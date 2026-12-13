@@ -20,14 +20,18 @@ Inspired by public announcements of AI fund assistants for private bankers. Not 
 ## Results
 _Coming in milestone 5:_ retrieval hit rate, answer correctness, citation accuracy and refusal accuracy on a 50-question CA/ES/EN eval set.
 
-Early retrieval check (M3, 23 KIDs, 20 eval questions that name fetched funds, k = 5 per fund):
+Retrieval check (M3, 24 KIDs, 29 questions, k = 5 per fund). "Tune" = the 20 questions used to tune the BM25 term map; "held-out" = 9 added afterwards (7 name no fund). Embeddings: bge-m3 (quantised GGUF, 437 MB, from Hugging Face) via Ollama, run locally.
 
-| Retriever | Fund recall@k | Section hit@k |
-|---|---|---|
-| BM25 over the whole corpus | 0.79 | 0.65 |
-| Fund-name routing + BM25 | 1.00 | 0.95 |
+| Retriever | Fund routing | Fund recall | Section hit (tune) | Section hit (held-out) |
+|---|---|---|---|---|
+| BM25 | no | 0.81 | 0.65 | 0.89 |
+| BM25 | yes | 1.00 | 0.95 | 0.89 |
+| Dense (bge-m3) | no | 0.98 | 0.90 | **1.00** |
+| Dense (bge-m3) | yes | 1.00 | 0.95 | **1.00** |
+| Hybrid (RRF) | no | 0.98 | 0.85 | 0.89 |
+| Hybrid (RRF) | yes | 1.00 | 0.95 | 0.89 |
 
-These questions were also used to tune the cross-language term map, so the numbers are optimistic. `data/eval/retrieval.csv` now also has held-out questions (added after tuning, several naming no fund); dense and hybrid results with a local embedding model come next.
+Dense retrieval with fund routing is the default for now: it matches the best score on the tuning questions and is the only one to get every held-out question, with no hand-written term map. Plain RRF fusion did not help here. The held-out set is small (one question = 0.11), so this is re-checked on the full 50-question eval.
 
 ## Demo
 _Coming in milestone 6: a 2-minute GIF._
@@ -42,8 +46,9 @@ Build the corpus and try retrieval (KIDs are downloaded to your machine, never c
 ```bash
 python scripts/fetch.py            # download KIDs listed in data/manifest.csv
 python scripts/build_chunks.py     # pages -> data/chunks.jsonl
-ollama pull bge-m3                 # local embedding model (~1.2 GB), free, runs offline
-python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"     # hybrid by default
+ollama pull bge-m3                 # local embedding model, free, runs offline
+# if that download is blocked: ollama pull hf.co/gpustack/bge-m3-gguf  (then add --model hf.co/gpustack/bge-m3-gguf)
+python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"     # dense by default
 python scripts/eval_retrieval.py   # compares bm25 / dense / hybrid, with and without routing
 ```
 With Docker:

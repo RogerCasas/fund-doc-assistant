@@ -26,6 +26,8 @@ from pathlib import Path
 from fund_doc_assistant.retrieve.bm25 import Hit
 
 OLLAMA_URL = "http://localhost:11434/api/embed"
+# bge-m3 from Ollama's library; the same model is on Hugging Face as
+# "hf.co/gpustack/bge-m3-gguf" (useful when the Ollama CDN is blocked).
 DEFAULT_MODEL = "bge-m3"
 
 # GOAL:   give each model family the input format it was trained with.
