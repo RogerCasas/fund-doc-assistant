@@ -1,0 +1,28 @@
+fund_id,fund,share_class,isin,manager,category,kid_lang,source,source_url,kid_date,sri,rhp_years,notes
+F01,Cobas Internacional FI,C,ES0119199000,Cobas AM,global equity (value),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?nif=V87758306&vista=3&com=0,2025-12-31,4,5,class C closed to new investors
+F02,Cobas Renta FI,,ES0119207001,Cobas AM,short-term fixed income,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0119207001,2025-12-31,3,2,
+F03,azValor Internacional FI,,ES0112611001,azValor AM,global equity (value),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0112611001,2026-01-09,5,5,
+F04,Bestinver Internacional FI,,ES0114638036,Bestinver,global equity,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0114638036,2025-12-31,4,5,
+F05,Bestinver Renta FI,R,ES0114675004,Bestinver,euro mixed fixed income,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?nif=V81255366&vista=3&com=0,2025-12-31,2,2,
+F06,Magallanes European Equity FI,P,ES0159259029,Magallanes Value Investors,European equity,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?nif=V87171005&vista=3&com=0,2025-12-31,4,5,
+F07,Cartesio X FI,,ES0116567035,Cartesio Inversiones,conservative mixed,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0116567035,2025-12-31,2,3,performance fee
+F08,Cartesio Y FI,,ES0182527038,Cartesio Inversiones,global equity-heavy,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0182527038,2025-12-31,3,3,
+F09,Amundi Index MSCI World,AE-C,LU0996182563,Amundi,index MSCI World,en,manager,,,,,KID to locate; check current name (Amundi Core range)
+F10,Fidelity MSCI World Index Fund,P-Acc-EUR,IE00BYX5NX33,Fidelity,index MSCI World,en,manager,,,,,KID to locate
+F11,iShares Developed World Index Fund (IE),D Acc EUR,IE00BD0NCM55,BlackRock,index MSCI World,en,manager,,,,,ISIN to confirm; KID to locate
+F12,Vanguard Global Stock Index Fund,EUR Acc,IE00B03HD191,Vanguard,index MSCI World,en,manager,https://fund-docs.vanguard.com/ie00b03hd191_priipskid_chen.pdf,2026-09-29,4,5,Swiss English KID; check for a Spanish-market KID
+F13,Vanguard Euro Government Bond Index Fund,EUR Acc,IE0007472990,Vanguard,index euro govt bonds,en,manager,,,,,KID to locate
+F14,Fondo Naranja Monetario FI,,ES0113589008,Mutuactivos,money market (VNAV),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0113589008,2026-01-31,1,1,
+F15,Vanguard Emerging Markets Stock Index Fund,EUR Acc,IE0031786696,Vanguard,index MSCI EM,en,manager,,,,,KID to locate
+F16,Amundi Index MSCI Emerging Markets,AE-C,LU0996177134,Amundi,index MSCI EM,en,manager,,,,,now Amundi Core MSCI Emerging Markets; KID to locate
+F17,Vanguard U.S. 500 Stock Index Fund,EUR Acc,IE0032126645,Vanguard,index S&P 500,en,manager,,,,,KID to locate
+F18,Fidelity S&P 500 Index Fund,P-Acc-EUR,IE00BYX5MX67,Fidelity,index S&P 500,en,manager,,,,,KID to locate
+F19,Vanguard Global Bond Index Fund,EUR Hedged Acc,IE00B18GC888,Vanguard,index global bonds (hedged),en,manager,,,,,KID to locate
+F20,Creand Gescapital Activa FI,,ES0174193005,Gesalcalá (Creand group),flexible global,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0174193005,2025-12-31,3,5,
+F21,Sigma Investment House Capital FI,,ES0161992005,Andbank Wealth Management (Andbank group),flexible global,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0161992005,2026-01-01,3,5,
+F22,Alisio Cartera ISR FI,R,ES0180709000,Tressis Gestión (MoraBanc group),ESG fund of funds (SFDR art. 8),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?nif=V87983243&vista=3&com=0,2025-12-31,3,3,
+F23,CaixaBank Smart Renta Fija High Yield FI,,ES0137414001,CaixaBank AM,high-yield bonds,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0137414001,2025-12-31,3,5,
+F24,Fondo Naranja Bolsa Garantizado 2029 FI,,ES0134616004,Mapfre AM,guaranteed (Ibex 35-linked),es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0134616004,2025-11-28,2,3.2,matures 2029-02-27; 3-page KID
+F25,CaixaBank Smart Renta Variable Japón FI,,ES0180966006,CaixaBank AM,Nikkei 225 tracker,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0180966006,2026-07-31,5,5,
+F26,CaixaBank Smart Renta Fija Emergente FI,,ES0137475002,CaixaBank AM,emerging-market bonds,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?isin=ES0137475002,2025-12-31,3,5,
+F27,CaixaBank Multisalud FI,Estándar,ES0110057033,CaixaBank AM,healthcare sector equity,es,cnmv,https://www.cnmv.es/portal/consultas/iic/fondo.aspx?nif=V61690376&vista=3&com=0,2025-12-31,4,5,
