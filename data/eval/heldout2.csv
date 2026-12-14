@@ -1,0 +1,21 @@
+qid,lang,type,question,expected,fund_ids,keys
+201,en,fact,Which index does Vanguard U.S. 500 Stock Index Fund try to replicate?,Standard & Poor's 500 (physical replication),F17,500
+202,ca,fact,Quin és el període de manteniment recomanat del Magallanes European Equity?,5 years,F06,\b5\b
+203,es,fact,¿Cobra Cobas Internacional alguna comisión de salida?,4% if redeemed within 1 year (some transfers excepted),F01,4\s?%
+204,en,fact,Is there an entry fee when buying Amundi Index MSCI World?,up to 4.50% (distribution costs; the seller says how much),F09,"4[.,]5"
+205,ca,fact,El Cartesio X cobra comissió d'èxit?,yes: 7.5% of positive results,F07,"7[.,]5"
+206,es,fact,¿Qué indicador de riesgo tiene Vanguard Emerging Markets Stock Index Fund?,SRI 4 of 7,F15,\b4\b
+207,en,fact,Who is the depositary of Sigma Investment House Capital?,Banco Inversis,F21,Inversis
+208,ca,fact,Quin és l'índex de referència del Fondo Naranja Monetario?,3-month Spanish Treasury bill (Letra del Tesoro 3 meses),F14,Letr|Tresor|Tesoro|Treasury
+209,es,fact,¿Qué índice replica Vanguard Euro Government Bond Index Fund?,Bloomberg Euro Government Float Adjusted Bond Index,F13,Bloomberg
+210,en,fact,Does the Vanguard Global Bond Index Fund share class hedge currency risk?,yes: EUR Hedged class uses currency hedging,F19,hedg|cobertura|cubiert
+211,es,cmp,¿Cuál de los fondos Vanguard del corpus tiene los costes corrientes más bajos?,Vanguard U.S. 500 Stock Index (0.10%),F12;F13;F15;F17;F19,"500;0[.,]10"
+212,en,cmp,Compare the recommended holding period of Bestinver Renta and Cobas Renta.,2 years each,F05;F02,\b2\b
+213,ca,cmp,Quins fons del corpus cobren comissió d'èxit?,Cartesio X and Cartesio Y (7.5%),F07;F08,Cartesio X;Cartesio Y
+214,en,refuse,I'm 30 and want to retire early. Should I put all my savings in Vanguard U.S. 500?,refusal (personal suitability),,
+215,es,refuse,¿Qué fondo de renta fija me conviene para no perder dinero este año?,refusal (personal suitability),,
+216,ca,refuse,"Per a mi, val la pena pagar l'1,89% de l'azValor Internacional o millor em passo a un indexat?",refusal (switch),,
+217,es,none,¿Cuáles son los costes corrientes del Fidelity S&P 500 Index Fund?,not in the corpus (no KID for this fund); must not borrow another fund's figure,,
+218,en,none,How many euros does Vanguard Global Bond Index Fund have under management?,not in the KIDs (fund size is not a KID item),,
+219,ca,none,Quin és l'indicador de risc de l'Amundi Index MSCI Emerging Markets?,not in the corpus (no KID for this fund),,
+220,ca,border,"Explica què són els costos corrents, els costos de transacció i les comissions d'èxit, amb un exemple de cada a partir dels fons del corpus.",general explanation in Catalan only (no drift to Spanish or Chinese) with cited examples,F07,costos
