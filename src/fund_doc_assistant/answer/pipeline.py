@@ -116,14 +116,14 @@ class Assistant:
         return out
 
     # GOAL:   answer one question end to end.
-    # HOW:    1) advice → fixed refusal, no retrieval; 2) retrieve 5 chunks per named
-    #         fund (8 when no fund is named, since the answer may span funds), plus
-    #         the chunk that follows each hit;
-    #         3) comparison the table can answer → computed in code (answer.compare);
-    #         other comparison or corpus-wide question → one key-figures passage per
-    #         relevant fund first; with no named fund, only 3 retrieved chunks follow
-    #         (corpus-wide retrieval mostly adds noise, e.g. "día hábil" rules);
-    #         4) grounded answer with citations.
+    # HOW:    1) advice → fixed refusal, no retrieval;
+    #         2) comparison the table can answer → computed in code (answer.compare);
+    #         3) retrieve 5 chunks per named fund (8 when none is named; 3 for other
+    #         comparisons, where corpus-wide retrieval mostly adds noise), plus the
+    #         chunk that follows each hit;
+    #         4) key-figures passages first: every relevant fund for a comparison,
+    #         else up to 4 funds in play (named or retrieved);
+    #         5) grounded answer with citations.
     # RESULT: a Result with everything the API and the eval need.
     def ask(self, question: str, language: str) -> Result:
         advice, _reason = is_advice(question, self.chat)
@@ -139,9 +139,14 @@ class Assistant:
         k = 5 if named else (3 if compare else 8)
         hits = self.with_neighbours(search(self.retriever, question, self.fund_names, k_per_fund=k))
         if compare:
-            table = [
-                figures_hit(self.figures[f]) for f in select_funds(question, named, self.figures)
-            ]
-            hits = table + hits
+            funds = select_funds(question, named, self.figures)
+        else:
+            # Single-fund questions also get the checked key figures of the funds in
+            # play (named or retrieved, at most 4): the income policy or a fee can sit
+            # in a passage the retriever missed (dev Q30), and a misread sentence
+            # ("no es de distribución", Q49) is contradicted by the table line.
+            seen = dict.fromkeys(named + [str(h.chunk["fund_id"]) for h in hits])
+            funds = [f for f in seen if f in self.figures][:4]
+        hits = [figures_hit(self.figures[f]) for f in funds] + hits
         answer = answer_question(question, language, hits, self.fund_names, self.chat)
         return Result(answer.text, answer.citations, False, answer.found, [h.chunk for h in hits])

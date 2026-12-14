@@ -3,7 +3,7 @@
 [![CI](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> 🚧 Work in progress. Milestone 2 of 6: repo skeleton (API, Docker, CI). Retrieval and answers are not built yet.
+> 🚧 Work in progress. Milestone 4 of 6: answers with citations, advice refusal and computed comparisons work locally; evaluation in CI comes next.
 
 ## The business problem
 Bankers and clients ask simple, factual questions about investment funds: how risky is it, what does it cost, how long should I hold it? The answers sit in regulatory documents (PRIIPs KIDs) that are short but dense, and they come in several languages. In Andorra and Catalonia people ask those questions in Catalan, Spanish or English. The assistant must **inform, never advise**.
@@ -13,7 +13,7 @@ Inspired by public announcements of AI fund assistants for private bankers. Not 
 ## What I built (planned)
 - Questions in **Catalan, Spanish or English** over **27 public fund KIDs** from 15 managers. The KIDs are fetched from the CNMV public register and are not stored in this repo.
 - **Every answer cites document and page.**
-- **Comparison tables** for 2–4 funds (costs, risk indicator, holding period), built from extracted fields so the numbers stay exact.
+- **Comparisons and corpus-wide questions** (costs, fees, risk indicator, holding period, income policy), computed in code from a hand-checked table so the numbers stay exact.
 - **Advice refusal:** questions that ask for a personal recommendation get a polite refusal and a pointer to a banker (MiFID II: information vs advice).
 - **Runs fully local and free:** retrieval and answers use open models through [Ollama](https://ollama.com) (bge-m3 embeddings, a 7–8B chat model). No API key, and no document text leaves the machine.
 - FastAPI + Docker. GitHub Actions runs lint, tests and the evaluation on every push.
@@ -33,6 +33,16 @@ Retrieval check (M3, 24 KIDs, 29 questions, k = 5 per fund). "Tune" = the 20 que
 | Hybrid (RRF) | yes | 1.00 | 0.95 | 0.89 |
 
 Dense retrieval with fund routing is the default for now: it matches the best score on the tuning questions and is the only one to get every held-out question, with no hand-written term map. Plain RRF fusion did not help here. The held-out set is small (one question = 0.11), so this is re-checked on the full 50-question eval.
+
+Answer check (M4, qwen2.5:7b via Ollama on a laptop CPU). Two question sets: **dev** (50 questions, used to find and fix problems, so its scores are optimistic) and **held-out** (20 questions written later and frozen, never used to decide a fix; the honest number).
+
+| Set | Run | Refusal precision / recall | "Not in the documents" when it should | Cites the expected fund | Key fact correct | Median s / question |
+|---|---|---|---|---|---|---|
+| dev | first full run | 0.83 / 1.00 | 0.83 | 0.86 | – | 17 |
+| dev | after fixes + computed comparisons | 1.00 / 1.00 | 1.00 | 0.95 | – | 15 |
+| held-out | baseline (before computed comparisons) | 1.00 / 1.00 | 0.50 (n=2) | 0.86 | 0.79 | 18 |
+
+What made the difference: comparisons ("which bond funds have SRI 2 or less?") are **computed in code**. The model only turns the question into a small query, and Python filters and sorts a table of figures checked by hand against each KID, so the numbers never pass through the model. Known gaps: performance-scenario tables come out of the PDFs with scrambled columns, so scenario figures can be wrong. Answers in Catalan sometimes slip into Spanish.
 
 ## Demo
 _Coming in milestone 6: a 2-minute GIF._

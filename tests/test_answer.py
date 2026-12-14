@@ -389,3 +389,21 @@ def test_parse_query_guards():
     assert q11["top"] is None
     q39 = parse_query("Rank all equity funds by SRI, highest first.", model(["sri"]))
     assert q39["order"] == "desc"
+
+
+# GOAL:   a single-fund question also sees that fund's checked key figures.
+# RESULT: the first passage the model gets is the named fund's key-figures line.
+def test_fact_questions_get_key_figures_of_the_named_fund():
+    seen = []
+
+    def chat(system, user, schema):
+        if "advice" in schema.get("properties", {}):
+            return {"advice": False, "reason": "facts"}
+        seen.append(user)
+        return {"found": True, "answer": "Es reinverteixen.", "sources": [1]}
+
+    fig = {k: v for k, v in _figures().items() if k in NAMES}
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=NAMES), NAMES, chat, fig)
+    result = assistant.ask("Alpha Renta reparteix dividends?", "ca")
+    assert "[1] Alpha Renta FI (ES0000000001), page 3:\nKey figures" in seen[0]
+    assert result.found
