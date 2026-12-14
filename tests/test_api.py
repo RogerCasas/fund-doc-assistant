@@ -1,5 +1,5 @@
 """
-API tests for the skeleton.
+API tests: health, input validation, and a clear error when the corpus is missing.
 
 PLAN
   Use FastAPI's TestClient (in-process, no server or network) to check that
@@ -22,15 +22,17 @@ def test_health_returns_ok():
     assert response.json()["status"] == "ok"
 
 
-# GOAL:   lock the /ask contract before the real logic exists.
-# HOW:    send a valid Catalan question; expect the response fields to be present.
-# RESULT: later milestones can change the answer, but not break the shape silently.
-def test_ask_accepts_valid_question():
+# GOAL:   without a built corpus, /ask explains what to do instead of crashing.
+# HOW:    point FDA_DATA_DIR at an empty folder.
+# RESULT: 503 with a message that names the scripts to run.
+def test_ask_without_corpus_returns_503(tmp_path, monkeypatch):
+    import fund_doc_assistant.main as main
+
+    monkeypatch.setenv("FDA_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(main, "_assistant", None)
     response = client.post("/ask", json={"question": "Quin és el SRI del fons?", "language": "ca"})
-    assert response.status_code == 200
-    body = response.json()
-    assert set(body) == {"answer", "citations", "refused"}
-    assert "ca" in body["answer"]
+    assert response.status_code == 503
+    assert "build_chunks.py" in response.json()["detail"]
 
 
 # GOAL:   check input validation.

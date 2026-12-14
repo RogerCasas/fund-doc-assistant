@@ -1,20 +1,21 @@
 """
-FastAPI entry point for fund-doc-assistant (milestone P1-M2: skeleton).
+FastAPI entry point for fund-doc-assistant.
 
 PLAN
   1. Create the FastAPI app with a title and version, so /docs shows something useful.
   2. Expose GET /health, which Docker and CI use to check the service is alive.
-  3. Expose a placeholder POST /ask that validates its input and says "not implemented yet".
-     Retrieval and answering arrive in M3 and M4. The endpoint exists now so the API shape
-     (question + language in, answer + citations out) is fixed early and tests can lock it.
+  3. Expose POST /ask: advice guardrail → retrieval → grounded answer with citations
+     (answer/pipeline.py). The assistant is built on first use and reused; if the
+     corpus isn't built or Ollama isn't running, /ask returns 503 with the fix.
 """
 
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from fund_doc_assistant import __version__
+from fund_doc_assistant.answer.pipeline import Assistant
 
 # GOAL:   one application object that uvicorn (local) and Docker (CMD) both start.
 # HOW:    FastAPI() with metadata; the version comes from the package so it has one source.
@@ -36,7 +37,7 @@ def health() -> dict[str, str]:
 
 # GOAL:   fix the request/response contract of the future question-answering endpoint.
 # HOW:    Pydantic models validate input (non-empty question, one of three languages).
-# RESULT: bad input gets a 422 automatically; good input gets a clear "not implemented" answer.
+# RESULT: bad input gets a 422 automatically.
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     language: Literal["ca", "es", "en"] = "en"
@@ -53,10 +54,35 @@ class AskResponse(BaseModel):
     refused: bool = False  # True when the question asks for personal investment advice
 
 
+_assistant: Assistant | None = None
+
+
+# GOAL:   build the assistant once, lazily, so /health works even without a corpus.
+# HOW:    called inside /ask (after input validation, so bad input is still a 422);
+#         tests set main._assistant to an assistant with a fake model.
+# RESULT: the shared Assistant, or a 503 explaining what to set up.
+def get_assistant() -> Assistant:
+    global _assistant
+    if _assistant is None:
+        try:
+            _assistant = Assistant.from_env()
+        except (FileNotFoundError, RuntimeError) as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
+    return _assistant
+
+
+# GOAL:   answer a question about the funds in the corpus.
+# HOW:    Assistant.ask; model/Ollama failures become 503 rather than a stack trace.
+# RESULT: answer text, citations (document + page) and whether it was refused.
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest) -> AskResponse:
-    # Placeholder until M3/M4: echo the language so tests can check the wiring end to end.
+    assistant = get_assistant()
+    try:
+        result = assistant.ask(request.question, request.language)
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     return AskResponse(
-        answer=f"Not implemented yet (language: {request.language}).",
-        citations=[],
+        answer=result.answer,
+        citations=[Citation(document=d, page=p) for d, p in result.citations],
+        refused=result.refused,
     )
