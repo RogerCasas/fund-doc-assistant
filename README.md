@@ -58,6 +58,7 @@ ollama pull qwen2.5:7b             # ~4.7 GB; any Ollama chat model works (set O
 set FDA_EMBED_MODEL=hf.co/gpustack/bge-m3-gguf   # only if you pulled bge-m3 from Hugging Face
 python scripts/ask.py "Quin és l'indicador de risc de Cobas Renta?" --lang ca
 python scripts/eval_answers.py     # 50 questions: refusal precision/recall, abstention, citations, speed
+python scripts/eval_answers.py --set heldout   # 20 frozen questions never used to tune anything: the honest score
 uvicorn fund_doc_assistant.main:app   # POST /ask at http://localhost:8000/docs
 ```
 With Docker:
