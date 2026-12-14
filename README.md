@@ -3,7 +3,7 @@
 [![CI](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> 🚧 Work in progress. Milestone 4 of 6: answers with citations, advice refusal and computed comparisons work locally; evaluation in CI comes next.
+> 🚧 Work in progress. Milestone 5 of 6: answers with citations, advice refusal and computed comparisons; the evaluation runs in GitHub Actions. Next: a demo and the public release.
 
 ## The business problem
 Bankers and clients ask simple, factual questions about investment funds: how risky is it, what does it cost, how long should I hold it? The answers sit in regulatory documents (PRIIPs KIDs) that are short but dense, and they come in several languages. In Andorra and Catalonia people ask those questions in Catalan, Spanish or English. The assistant must **inform, never advise**.
@@ -45,6 +45,9 @@ Answer check (M4, qwen2.5:7b via Ollama on a laptop CPU). Two question sets: **d
 | dev | after fixes + computed comparisons | 1.00 / 1.00 | 1.00 | 0.95 | – | 15 |
 | held-out | baseline (before computed comparisons) | 1.00 / 1.00 | 0.50 (n=2) | 0.86 | 0.79 | 18 |
 | held-out | **end of M4** | **1.00 / 1.00** | **0.50** (n=2) | **1.00** | **0.93** (13/14, graded by hand) | 17 |
+| dev | first CI run (GitHub runner, CPU) | 1.00 / 1.00 | 0.83 | 0.95 | – | 132 |
+
+The first CI run ([Eval workflow](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/eval.yml), 2026-12-14) fetched 24 of 27 KIDs, got the 14 computed comparisons right and matched the laptop on retrieval (dense + routing: fund recall 1.00, section hit 0.95 / 1.00). Answers match except one not-in-the-documents question that was answered anyway; the same model on a different CPU and Ollama build does not give byte-identical output even at temperature 0. The GitHub runner has no GPU, so the dev set takes about 80 minutes (132 s per question), which is why the answer eval runs weekly and not on every push.
 
 The held-out misses: asked for funds with SRI *equal to* 5, it listed every fund with its SRI instead of filtering (the query only supports "or less" / "or more" bounds), and a 2024 return (not in a KID) was answered with a performance scenario. The automatic key-fact check passed the first one because the right names were in the long list; a reminder that cheap metrics need a human look. Both gaps are general and go to the next milestone, which also needs fresh held-out questions, since these 20 have now been looked at.
 
