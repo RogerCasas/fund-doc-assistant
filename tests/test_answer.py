@@ -167,8 +167,13 @@ def test_clean_markers():
     assert clean_markers("Es de 2 años [3]. Sin comisión [1][2].", 8) == (
         "Es de 2 años. Sin comisión."
     )
-    assert clean_markers("Clase de riesgo [4] en una escala de 7 [2].", 8) == (
+    context = "[2] Alpha: Hemos clasificado este producto en la clase de riesgo 4."
+    assert clean_markers("Clase de riesgo [4] en una escala de 7 [2].", 8, context) == (
         "Clase de riesgo 4 en una escala de 7."
+    )
+    # Q26 rerun: a label right after "riesgo" whose class no passage states is dropped.
+    assert clean_markers("Replica el MSCI World (classe de riesgo [6]).", 8, context) == (
+        "Replica el MSCI World (classe de riesgo)."
     )
     # Q26: a passage label after a sentence must not become an SRI figure.
     assert clean_markers("Té una classe de risc 4 [6].", 8) == "Té una classe de risc 4."

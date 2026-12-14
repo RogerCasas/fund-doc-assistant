@@ -94,21 +94,25 @@ FIGURE_BEFORE = re.compile(rf"\b{FIGURE_WORDS}\s*$", re.IGNORECASE)
 
 
 # GOAL:   keep passage labels out of the answer text without losing KID figures.
-# HOW:    "[n]" directly after a risk/class word ("clase de riesgo [4]") is a figure
-#         the KID prints in brackets → kept as "n". Any other "[n]" whose n is a
+# HOW:    "[n]" directly after a risk/class word ("clase de riesgo [4]") is kept as
+#         "n" only if the passages really state that class ("riesgo 4", "class 4");
+#         otherwise it was a passage label the model put there (Q26 got
+#         "classe de riesgo [6]" for an SRI 4 fund). Any other "[n]" whose n is a
 #         passage number is a label → removed (the citations list shows sources).
-#         Before, every non-trailing label was unbracketed, which once turned a
-#         passage number into a wrong SRI.
-# RESULT: "Es de 2 años [3]." → "Es de 2 años."; "riesgo [4] en" → "riesgo 4 en".
-def clean_markers(text: str, n_passages: int) -> str:
+# RESULT: "Es de 2 años [3]." → "Es de 2 años."; "riesgo [4] en" → "riesgo 4 en"
+#         when a passage says "riesgo 4"; "riesgo [6]" with no such passage → "riesgo".
+def clean_markers(text: str, n_passages: int, context: str = "") -> str:
+    def stated(n: int) -> bool:
+        return bool(re.search(rf"\b{FIGURE_WORDS}\W{{1,3}}{n}\b", context, re.IGNORECASE))
+
     def replace(match: re.Match[str]) -> str:
         n = int(match.group(1))
-        if FIGURE_BEFORE.search(text[: match.start()]) and 1 <= n <= 7:
+        if FIGURE_BEFORE.search(text[: match.start()]) and 1 <= n <= 7 and stated(n):
             return str(n)
         return "" if 1 <= n <= n_passages else match.group(1)
 
     text = re.sub(r"\[(\d+)\]", replace, text)
-    text = re.sub(r"\s+([.,;:])", r"\1", text)  # "años [3]." left "años ." behind
+    text = re.sub(r"\s+([.,;:)])", r"\1", text)  # "años [3]." left "años ." behind
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
@@ -149,11 +153,11 @@ def answer_question(
     system = SYSTEM.format(language=LANG_NAME[language])
     user = f"Question: {question}\n\nPassages:\n\n{context}"
     result = chat(system, user, SCHEMA)
-    text = clean_markers(str(result.get("answer", "")), len(labels))
+    text = clean_markers(str(result.get("answer", "")), len(labels), context)
     if result.get("found") and text and is_label_only(text, labels):
         # One retry: the model sometimes answers with a passage header only.
         result = chat(system, user + RETRY_HINT, SCHEMA)
-        text = clean_markers(str(result.get("answer", "")), len(labels))
+        text = clean_markers(str(result.get("answer", "")), len(labels), context)
         if is_label_only(text, labels):
             return Answer(NOT_FOUND[language], [], False)
     if not result.get("found") or not text:
