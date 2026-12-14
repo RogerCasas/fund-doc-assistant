@@ -367,3 +367,25 @@ def test_ollama_chat_retries_invalid_json(monkeypatch):
     replies[:] = ['{"a', '{"b']
     with pytest.raises(RuntimeError, match="invalid JSON"):
         chat("s", "u", {})
+
+
+# GOAL:   the question's own words override the model's query where it went wrong
+#         on the dev run: an unnamed field, a flipped bound, top-1 on a table request.
+# RESULT: scenario question → None (passage answer); "2 o menos" → max 2;
+#         "en una tabla" → no top-1; "highest first" → desc.
+def test_parse_query_guards():
+    from fund_doc_assistant.answer.compare import parse_query
+
+    def model(fields, **wrong):
+        reply = {"fields": fields, "min_value": 2, "max_value": None, "no_fee": False}
+        reply |= {"order": "asc", "top": 1} | wrong
+        return lambda system, user, schema: reply
+
+    q40 = "Compara el escenario favorable a 5 años de Cobas Internacional y azValor."
+    assert parse_query(q40, model(["rhp_years"])) is None
+    q15 = parse_query("¿Qué fondos del corpus tienen un SRI de 2 o menos?", model(["sri"]))
+    assert (q15["max_value"], q15["min_value"]) == (2.0, None)
+    q11 = parse_query("Compara los costes de A y B en una tabla.", model(["ongoing_costs_pct"]))
+    assert q11["top"] is None
+    q39 = parse_query("Rank all equity funds by SRI, highest first.", model(["sri"]))
+    assert q39["order"] == "desc"

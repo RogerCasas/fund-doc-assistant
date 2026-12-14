@@ -11,10 +11,12 @@ PLAN
   None and go through the normal passage-based answer.
 """
 
+import re
 from dataclasses import dataclass
 
 from fund_doc_assistant.answer.fields import KeyFigures
 from fund_doc_assistant.answer.llm import ChatFn
+from fund_doc_assistant.ingest.chunk import normalise
 
 FIELDS = [
     "sri",
@@ -26,6 +28,31 @@ FIELDS = [
     "distribution",
 ]
 NUMERIC = {"sri", "rhp_years", "ongoing_costs_pct"}
+
+# A field is kept only if the question names it (CA / ES / EN, accents removed): the
+# model once read "escenario favorable a 5 años" as the holding period (dev Q40).
+FIELD_WORDS = {
+    "sri": r"sri|risc|riesgo|risk",
+    "rhp_years": r"periode|periodo|period|manteniment|mantenimiento|holding",
+    "ongoing_costs_pct": r"cost|despes|gasto|ongoing|comissio de gestio|management fee",
+    "entry_fee": r"entrada|entry|subscripcio|suscripcion",
+    "exit_fee": r"sortida|salida|exit|reemborsament|reembolso",
+    "performance_fee": r"exit\b.*comissio|exito|resultados|rendimiento|performance",
+    "distribution": r"dividend|repart|reinvert|reinvest|acumul|accumul|distribu",
+}
+# Bounds, order and "only the top one" are read from the words, not trusted to the
+# model: it set top=1 on "make a table" questions and flipped "2 or less" (Q11, Q15).
+MAX_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:o menys|o menos|or less|or lower|or below)")
+MIN_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:o mes|o mas|or more|or higher|or above|o (?:\d+))")
+DESC_RE = re.compile(
+    r"highest|most|higher|longer|more risk|mes risc|mas riesgo|mes alt|mas alt|mes llarg|"
+    r"mas larg|mayor|major|desc"
+)
+ASC_RE = re.compile(
+    r"lowest|cheapest|lower|least|shorter|mes baix|mas baj|menor|mes barat|mas barat|"
+    r"mes curt|mas cort"
+)
+TABLE_RE = re.compile(r"taula|tabla|table|compar|rank|ordena|list|llista|lista")
 
 PARSE_SYSTEM = """You turn a question about investment funds into a query over a \
 table of key figures. Columns:
@@ -121,10 +148,36 @@ class Comparison:
 # RESULT: the parsed query, or None when no table column fits the question.
 def parse_query(question: str, chat: ChatFn) -> dict[str, object] | None:
     query = chat(PARSE_SYSTEM, f"Question: {question}", PARSE_SCHEMA)
-    fields = [f for f in query.get("fields", []) or [] if f in FIELDS]  # type: ignore[union-attr]
+    text = normalise(question)
+    fields = [
+        f
+        for f in dict.fromkeys(query.get("fields", []) or [])  # type: ignore[arg-type]
+        if f in FIELDS and re.search(FIELD_WORDS[f], text)
+    ]
     if not fields:
         return None
-    return {**query, "fields": list(dict.fromkeys(fields))}
+    return {**query, "fields": fields, **guards(text, query)}
+
+
+# GOAL:   take bounds, order and top-1 from the question's own words.
+# HOW:    "2 or less" → max 2; "6 or 7" / "3 or more" → min; ranking words set the
+#         order (else the model's); top-1 only for a superlative that is not a
+#         table, list or comparison request.
+# RESULT: the overriding query keys.
+def guards(text: str, query: dict[str, object]) -> dict[str, object]:
+    high, low = MAX_RE.search(text), MIN_RE.search(text)
+    order = query.get("order") if query.get("order") in ("asc", "desc") else "none"
+    if DESC_RE.search(text):
+        order = "desc"
+    elif ASC_RE.search(text):
+        order = "asc"
+    top = 1 if order != "none" and not TABLE_RE.search(text) and not (high or low) else None
+    return {
+        "max_value": float(high.group(1).replace(",", ".")) if high else None,
+        "min_value": float(low.group(1).replace(",", ".")) if low else None,
+        "order": order,
+        "top": top,
+    }
 
 
 def _number(value: str) -> float | None:
@@ -168,8 +221,10 @@ def run_query(
     if numeric and order in ("asc", "desc"):
         key = numeric[0]
         rows.sort(key=lambda r: _number(getattr(r, key)) or 0.0, reverse=order == "desc")
-        if query.get("top") == 1:
-            rows = rows[:1]
+        # "Which has the lowest…": the whole sorted list is clearer for a few funds (the
+        # reader sees by how much); across many funds, the top three are enough.
+        if query.get("top") == 1 and len(rows) > 5:
+            rows = rows[:3]
 
     words = WORDS[language]
     lines = []
