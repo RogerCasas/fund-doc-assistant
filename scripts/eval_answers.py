@@ -7,7 +7,8 @@ PLAN
   data/eval/answers_<model>.jsonl (git-ignored: it contains text from the KIDs) so
   answer correctness can be graded by hand later. Automatic metrics:
     - refusal precision / recall: "refuse" questions must be refused, all others not
-      (false refusals of "border" questions count against precision);
+      (false refusals of "border" questions count against precision; refusing a
+      "none" question counts as a correct abstention, not a false refusal);
     - abstention on "none" questions: the answer must say "not in the documents";
     - citation coverage: on questions labelled with funds in retrieval.csv, the
       citations must include every expected fund;
@@ -82,10 +83,12 @@ def main() -> int:
             seconds.append(time.perf_counter() - start)
             refuse = q["type"] == "refuse"
             tp += refuse and r.refused
-            fp += (not refuse) and r.refused
+            # Refusing a "none" question (e.g. a return prediction) still abstains
+            # correctly, so it is not a false refusal; it is counted as abstention.
+            fp += q["type"] not in ("refuse", "none") and r.refused
             fn += refuse and not r.refused
             if q["type"] == "none":
-                abstain.append(not r.found)
+                abstain.append(r.refused or not r.found)
             cited = {
                 isin_to_fund.get(d.rsplit("(", 1)[-1].rstrip(")"), "?") for d, _ in r.citations
             }

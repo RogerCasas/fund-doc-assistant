@@ -84,25 +84,57 @@ def build_context(
     return "\n\n".join(parts), labels
 
 
+# Words after which a bracketed number is a KID figure, not a passage label.
+FIGURE_WORDS = r"(?:riesgo|risc|risk|clase|classe|class|indicador|indicator|sri)"
+FIGURE_BEFORE = re.compile(rf"\b{FIGURE_WORDS}\s*$", re.IGNORECASE)
+
+
 # GOAL:   keep passage labels out of the answer text without losing KID figures.
-# HOW:    "[3]" right before punctuation or the end, whose number is a cited passage,
-#         is a label → removed (the citations list shows sources). Any other "[n]" is
-#         a figure the KID prints in brackets ("clase de riesgo [4]") → kept as "n".
+# HOW:    "[n]" directly after a risk/class word ("clase de riesgo [4]") is a figure
+#         the KID prints in brackets → kept as "n". Any other "[n]" whose n is a
+#         passage number is a label → removed (the citations list shows sources).
+#         Before, every non-trailing label was unbracketed, which once turned a
+#         passage number into a wrong SRI.
 # RESULT: "Es de 2 años [3]." → "Es de 2 años."; "riesgo [4] en" → "riesgo 4 en".
-def clean_markers(text: str, sources: object) -> str:
-    cited = {n for n in sources if isinstance(n, int)} if isinstance(sources, list) else set()
+def clean_markers(text: str, n_passages: int) -> str:
+    def replace(match: re.Match[str]) -> str:
+        n = int(match.group(1))
+        if FIGURE_BEFORE.search(text[: match.start()]) and 1 <= n <= 7:
+            return str(n)
+        return "" if 1 <= n <= n_passages else match.group(1)
 
-    def label(match: re.Match[str]) -> str:
-        numbers = [int(n) for n in re.findall(r"\d+", match.group(0))]
-        return "" if all(n in cited for n in numbers) else match.group(0)
+    text = re.sub(r"\[(\d+)\]", replace, text)
+    text = re.sub(r"\s+([.,;:])", r"\1", text)  # "años [3]." left "años ." behind
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
 
-    text = re.sub(r"\s*(?:\[\d+\])+(?=\s*[.,;:]|\s*$)", label, text)
-    return re.sub(r"\[(\d+)\]", r"\1", text).strip()
+
+# GOAL:   spot answers that only name a document ("Vanguard EM (IE00…), page 2").
+# HOW:    only answers that mention a document (fund name or ISIN) can be label-only.
+#         Remove the labels, fund names, ISINs, page words and numbers; fewer than
+#         three words left means the model gave no actual fact. Short real answers
+#         without a fund name ("Clase 5.") are never flagged.
+# RESULT: True for label-only answers; the caller retries once, then gives up.
+def is_label_only(text: str, labels: dict[int, tuple[str, int]]) -> bool:
+    rest = text
+    for label, _ in labels.values():
+        rest = rest.replace(label, " ").replace(label.rsplit(" (", 1)[0], " ")
+    rest = re.sub(r"\b[A-Z]{2}[A-Z0-9]{9}\d\b", " ", rest)  # ISINs
+    if rest == text:
+        return False
+    rest = re.sub(r"\b(?:page|página|pàgina|p|\d+)\b", " ", rest, flags=re.I)
+    return len(re.findall(r"\w{3,}", rest)) < 3
+
+
+RETRY_HINT = (
+    "\n\nYour previous answer only named a document. Write the actual fact from the "
+    "passages (the figure, date or rule) in a full sentence."
+)
 
 
 # GOAL:   answer one question from retrieved chunks.
-# HOW:    one structured LLM call; map passage numbers to (document, page), dedupe,
-#         drop unknown numbers; empty or not-found answers become the fixed text.
+# HOW:    one structured LLM call (one retry if it only names a document); map passage
+#         numbers to (document, page), dedupe, drop unknown numbers; empty or
+#         not-found answers become the fixed text.
 # RESULT: an Answer; found=False means the corpus doesn't hold the answer.
 def answer_question(
     question: str, language: str, hits: list[Hit], fund_names: dict[str, str], chat: ChatFn
@@ -111,8 +143,15 @@ def answer_question(
         return Answer(NOT_FOUND[language], [], False)
     context, labels = build_context(hits, fund_names)
     system = SYSTEM.format(language=LANG_NAME[language])
-    result = chat(system, f"Question: {question}\n\nPassages:\n\n{context}", SCHEMA)
-    text = clean_markers(str(result.get("answer", "")), result.get("sources"))
+    user = f"Question: {question}\n\nPassages:\n\n{context}"
+    result = chat(system, user, SCHEMA)
+    text = clean_markers(str(result.get("answer", "")), len(labels))
+    if result.get("found") and text and is_label_only(text, labels):
+        # One retry: the model sometimes answers with a passage header only.
+        result = chat(system, user + RETRY_HINT, SCHEMA)
+        text = clean_markers(str(result.get("answer", "")), len(labels))
+        if is_label_only(text, labels):
+            return Answer(NOT_FOUND[language], [], False)
     if not result.get("found") or not text:
         return Answer(NOT_FOUND[language], [], False)
     citations: list[tuple[str, int]] = []
