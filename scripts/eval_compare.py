@@ -40,7 +40,7 @@ def run() -> list[tuple[str, bool, str]]:
     by_isin = {f.isin: f.fund_id for f in funds}
     figures = load_key_figures(DATA / "kid_fields.csv", funds)
     questions = {}
-    for file in ("questions.csv", "heldout.csv"):
+    for file in ("questions.csv", "heldout.csv", "heldout2.csv"):
         for q in csv.DictReader((DATA / "eval" / file).open(encoding="utf-8")):
             questions[q["qid"]] = q
     results = []
@@ -59,7 +59,7 @@ def run() -> list[tuple[str, bool, str]]:
         if query is None:
             results.append((gold["qid"], False, "not routed to the computed path"))
             continue
-        chosen = select_funds(q["question"], named, figures)
+        chosen = select_funds(q["question"], named, figures, names)
         missing = [f for f in named if f not in figures]
         table = run_query(query, chosen, missing, figures, names, q["lang"])
         listed = [by_isin[label.rsplit("(", 1)[-1].rstrip(")")] for label, _ in table.citations]

@@ -7,8 +7,9 @@ QUESTION SETS
            so its scores are optimistic (the system is fitted to it).
   heldout  data/eval/heldout.csv (20 Qs, frozen 2026-12-14). Its failures were studied at
            the end of M4, so it is now "spent": kept for comparison, no longer the honest number.
-  heldout2 data/eval/heldout2.csv (20 new Qs, frozen 2026-12-14, M5). Never used to decide a
-           fix; run it at milestones and report it as the honest number.
+  heldout2 data/eval/heldout2.csv (20 new Qs, frozen 2026-12-14). Its first run is the
+           honest end-of-M5 number; its failures were then studied, so it is spent too.
+           The next honest number needs a fresh set (heldout3).
 
 PLAN
   For every question in data/eval/questions.csv: ask, time it, save the output to

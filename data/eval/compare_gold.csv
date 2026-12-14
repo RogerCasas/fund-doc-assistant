@@ -13,3 +13,6 @@ qid,set,fields,expected,check
 112,heldout,ongoing_costs_pct,F25;F26;F23,order
 113,heldout,rhp_years,F20;F22,order
 114,heldout,sri,F03;F25,set
+211,heldout2,ongoing_costs_pct,F17;F13;F19;F12;F15,order
+212,heldout2,rhp_years,F05;F02,set
+213,heldout2,performance_fee,F07;F08,set
