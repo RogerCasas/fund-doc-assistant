@@ -407,3 +407,39 @@ def test_fact_questions_get_key_figures_of_the_named_fund():
     result = assistant.ask("Alpha Renta reparteix dividends?", "ca")
     assert "[1] Alpha Renta FI (ES0000000001), page 3:\nKey figures" in seen[0]
     assert result.found
+
+
+# GOAL:   the two held-out gaps of M4 stay fixed: "SRI 5" filters on equality, and a
+#         past-return question gets the fixed not-found answer without a model call.
+# RESULT: equal bounds; not found with only the guard call made.
+def test_equality_filter_and_past_return_guard():
+    from fund_doc_assistant.answer.compare import parse_query
+
+    def model(system, user, schema):
+        return {"fields": ["sri"], "min_value": None, "max_value": None, "no_fee": False}
+
+    q = parse_query("¿Qué fondos del corpus tienen un indicador de riesgo de 5?", model)
+    assert (q["min_value"], q["max_value"]) == (5.0, 5.0)
+
+    calls = []
+
+    def chat(system, user, schema):
+        calls.append(schema)
+        return {"advice": False, "reason": "facts"}
+
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=NAMES), NAMES, chat)
+    result = assistant.ask("What was Alpha Renta's return in 2024?", "en")
+    assert not result.found and result.answer == NOT_FOUND["en"] and len(calls) == 1
+
+
+# GOAL:   the computed comparisons stay correct on every gold question (dev + held-out),
+#         with the real manifest and key figures, no model and no KIDs.
+# RESULT: scripts/eval_compare.py exits 0.
+def test_eval_compare_gold():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "eval_compare.py"
+    run = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout

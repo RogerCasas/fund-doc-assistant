@@ -2,7 +2,7 @@
 # PLAN: on every push and pull request →
 #   job "test":   set up Python, install the package with dev tools, run ruff (lint + format check) and pytest.
 #   job "docker": build the image and smoke-test it by calling /health inside the running container.
-# Later (M5) a third job runs the eval subset and publishes the metrics.
+#   (the full eval with KIDs and local models runs in eval.yml: weekly and on demand.)
 
 name: CI
 
@@ -36,6 +36,11 @@ jobs:
 
       - name: Tests
         run: pytest -q
+
+      # GOAL: the eval part that needs no model and no KIDs runs on every push.
+      # RESULT: red CI if a computed comparison stops matching its gold answer.
+      - name: Offline eval (computed comparisons)
+        run: python scripts/eval_compare.py
 
   docker:
     runs-on: ubuntu-latest

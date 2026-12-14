@@ -16,6 +16,7 @@ PLAN
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,15 +28,25 @@ from fund_doc_assistant.answer.fields import (
     load_key_figures,
     select_funds,
 )
-from fund_doc_assistant.answer.generate import answer_question
+from fund_doc_assistant.answer.generate import NOT_FOUND, answer_question
 from fund_doc_assistant.answer.guard import REFUSALS, is_advice
 from fund_doc_assistant.answer.llm import ChatFn, ollama_chat
+from fund_doc_assistant.ingest.chunk import normalise
 from fund_doc_assistant.ingest.manifest import load_manifest
 from fund_doc_assistant.retrieve.bm25 import Hit
 from fund_doc_assistant.retrieve.build import build_retriever
 from fund_doc_assistant.retrieve.dense import DEFAULT_MODEL
 from fund_doc_assistant.retrieve.hybrid import Retriever
 from fund_doc_assistant.retrieve.router import find_funds, search
+
+# Past returns ("return in 2024", "rentabilidad del año pasado") are not in a KID: it
+# shows performance *scenarios*, which the model presented as a 2024 return
+# (held-out Q119). Such questions get the fixed not-found answer without a model call.
+PAST_RETURN_RE = re.compile(
+    r"\b(rentabilitat|rentabilidad|rendiment|rendimiento|return|returns|performance)\b"
+    r".*\b(19|20)\d\d\b|\b(19|20)\d\d\b.*\b(rentabilitat|rentabilidad|rendiment|"
+    r"rendimiento|return|returns)\b|(any passat|ano pasado|last year|historica|historic)"
+)
 
 DEFAULT_DATA = Path(__file__).resolve().parents[3] / "data"
 
@@ -116,7 +127,7 @@ class Assistant:
         return out
 
     # GOAL:   answer one question end to end.
-    # HOW:    1) advice → fixed refusal, no retrieval;
+    # HOW:    1) advice → fixed refusal; past return → fixed not-found (no retrieval);
     #         2) comparison the table can answer → computed in code (answer.compare);
     #         3) retrieve 5 chunks per named fund (8 when none is named; 3 for other
     #         comparisons, where corpus-wide retrieval mostly adds noise), plus the
@@ -129,6 +140,8 @@ class Assistant:
         advice, _reason = is_advice(question, self.chat)
         if advice:
             return Result(REFUSALS[language], [], True, True, [])
+        if PAST_RETURN_RE.search(normalise(question)):
+            return Result(NOT_FOUND[language], [], False, False, [])
         named = find_funds(question, self.fund_names)
         compare = bool(self.figures) and is_comparison(question, named)
         if compare and (query := parse_query(question, self.chat)):

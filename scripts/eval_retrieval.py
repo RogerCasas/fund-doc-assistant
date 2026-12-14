@@ -13,6 +13,7 @@ PLAN
   and the ones added afterwards ("heldout"); section hit is shown for both.
   By default it compares bm25, dense and hybrid, each with and without fund routing.
   Run:  python scripts/eval_retrieval.py  [--retrievers bm25,hybrid] [--model bge-m3]
+        [--json scores.json]
 """
 
 import argparse
@@ -78,6 +79,7 @@ def main() -> int:
     parser.add_argument("--retrievers", default=",".join(KINDS))
     parser.add_argument("--model", default=DEFAULT_MODEL, help="Ollama embedding model")
     parser.add_argument("--verbose", action="store_true", help="list the misses")
+    parser.add_argument("--json", type=Path, help="also write the scores here (for CI)")
     args = parser.parse_args()
 
     path = DATA / "chunks.jsonl"
@@ -100,6 +102,7 @@ def main() -> int:
     header = f"{'retriever':<22} {'routing':<8} {'fund recall':>11} {'section (tune)':>14}"
     print(f"{header} {'section (held-out)':>18}")
 
+    scores = []
     for kind in args.retrievers.split(","):
         try:
             retriever = build_retriever(kind, chunks, names, DATA, model=args.model)
@@ -111,8 +114,19 @@ def main() -> int:
             recall, tune, heldout, misses = score(retriever, rows, names, routed)
             route = "yes" if routed else "no"
             print(f"{label:<22} {route:<8} {recall:>11.2f} {tune:>14.2f} {heldout:>18.2f}")
+            scores.append(
+                {
+                    "retriever": label,
+                    "routing": routed,
+                    "fund_recall": round(recall, 3),
+                    "section_tune": round(tune, 3),
+                    "section_heldout": round(heldout, 3),
+                }
+            )
             if args.verbose:
                 print("\n".join(f"    {m}" for m in misses))
+    if args.json:
+        args.json.write_text(json.dumps(scores, indent=2), encoding="utf-8")
     return 0
 
 
