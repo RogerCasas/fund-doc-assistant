@@ -41,6 +41,9 @@ Answer check (M4, qwen2.5:7b via Ollama on a laptop CPU). Two question sets: **d
 | dev | first full run | 0.83 / 1.00 | 0.83 | 0.86 | – | 17 |
 | dev | after fixes + computed comparisons | 1.00 / 1.00 | 1.00 | 0.95 | – | 15 |
 | held-out | baseline (before computed comparisons) | 1.00 / 1.00 | 0.50 (n=2) | 0.86 | 0.79 | 18 |
+| held-out | **end of M4** | **1.00 / 1.00** | **0.50** (n=2) | **1.00** | **0.93** (13/14, graded by hand) | 17 |
+
+The held-out misses: asked for funds with SRI *equal to* 5, it listed every fund with its SRI instead of filtering (the query only supports "or less" / "or more" bounds), and a 2024 return (not in a KID) was answered with a performance scenario. The automatic key-fact check passed the first one because the right names were in the long list; a reminder that cheap metrics need a human look. Both gaps are general and go to the next milestone, which also needs fresh held-out questions, since these 20 have now been looked at.
 
 What made the difference: comparisons ("which bond funds have SRI 2 or less?") are **computed in code**. The model only turns the question into a small query, and Python filters and sorts a table of figures checked by hand against each KID, so the numbers never pass through the model. Known gaps: performance-scenario tables come out of the PDFs with scrambled columns, so scenario figures can be wrong. Answers in Catalan sometimes slip into Spanish.
 
