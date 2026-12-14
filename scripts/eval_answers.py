@@ -96,6 +96,7 @@ def main() -> int:
                         "refused": r.refused,
                         "found": r.found,
                         "seconds": round(seconds[-1], 1),
+                        "retrieved": [c["chunk_id"] for c in r.retrieved],
                     },
                     ensure_ascii=False,
                 )

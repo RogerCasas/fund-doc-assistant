@@ -52,10 +52,10 @@ ollama pull bge-m3                 # local embedding model, free, runs offline
 python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"     # dense by default
 python scripts/eval_retrieval.py   # compares bm25 / dense / hybrid, with and without routing
 ```
-Ask questions (local chat model via Ollama):
+Ask questions (local chat model via Ollama). On Windows these commands are for **CMD**: activate the environment with `.venv\Scripts\activate.bat` (PowerShell blocks `Activate.ps1` by default and uses `$env:NAME="value"` instead of `set`).
 ```bash
 ollama pull qwen2.5:7b             # ~4.7 GB; any Ollama chat model works (set OLLAMA_MODEL)
-set FDA_EMBED_MODEL=hf.co/gpustack/bge-m3-gguf   # only if you pulled bge-m3 from Hugging Face (PowerShell: $env:FDA_EMBED_MODEL=...)
+set FDA_EMBED_MODEL=hf.co/gpustack/bge-m3-gguf   # only if you pulled bge-m3 from Hugging Face
 python scripts/ask.py "Quin és l'indicador de risc de Cobas Renta?" --lang ca
 python scripts/eval_answers.py     # 50 questions: refusal precision/recall, abstention, citations, speed
 uvicorn fund_doc_assistant.main:app   # POST /ask at http://localhost:8000/docs
