@@ -25,7 +25,8 @@ passages from their key information documents (KIDs) given by the user.
 Rules:
 - Use only facts stated in the passages. Never use outside knowledge, never guess, \
 never compute figures that are not in the passages.
-- Answer in {language}, even if the passages are in another language. Quote \
+- Answer in {language} only, even if the passages are in another language; never \
+switch to any other language. Quote \
 figures exactly as written (percentages, euros, years, SRI x/7).
 - List in "sources" the numbers of every passage you used.
 - For general questions (what a term means, how something works), explain it with \
@@ -45,7 +46,7 @@ percentage there, not cost totals in euros or the yearly cost impact.
 - "answer" is the full reply in sentences, never just a fund or document name.
 
 Example output:
-{{"found": true, "answer": "El fons té un indicador de risc de 4 sobre 7 (risc mitjà).", \
+{{"found": true, "answer": "<one to four sentences with the facts and figures>", \
 "sources": [2]}}"""
 
 SCHEMA: dict[str, object] = {

@@ -251,6 +251,8 @@ def test_pipeline_adds_key_figures_for_comparisons():
     def chat(system, user, schema):
         if "advice" in schema.get("properties", {}):
             return {"advice": False, "reason": "facts"}
+        if "fields" in schema.get("properties", {}):  # no table column fits → passages
+            return {"fields": [], "min_value": None, "max_value": None, "no_fee": False}
         seen.append(user)
         return {"found": True, "answer": "Tots dos: 0.10% l'any.", "sources": [1]}
 
@@ -258,3 +260,110 @@ def test_pipeline_adds_key_figures_for_comparisons():
     result = assistant.ask("Compara els costos de Alpha Renta i Alpha Internacional", "ca")
     assert "[1] Alpha Renta FI (ES0000000001), page 3:\nKey figures" in seen[0]
     assert result.citations == [("Alpha Renta FI (ES0000000001)", 3)]
+
+
+def _figures():
+    from fund_doc_assistant.answer.fields import KeyFigures
+
+    rows = [
+        ("F01", "ES0000000001", "4", "5", "1.62", "none", "4% if held less than 1 year"),
+        ("F02", "ES0000000002", "2", "2", "0.31", "none", "none"),
+        ("F03", "ES0000000003", "5", "5", "1.89", "none", "none"),
+    ]
+    return {
+        fid: KeyFigures(fid, isin, "x", sri, rhp, cost, entry, exit_, "none", "accumulating", 3)
+        for fid, isin, sri, rhp, cost, entry, exit_ in rows
+    }
+
+
+NAMES3 = {"F01": "Alpha Renta FI", "F02": "Alpha Internacional FI", "F03": "Beta FI"}
+
+
+# GOAL:   code, not the model, filters and sorts: an SRI bound, a ranking, a
+#         "no fee" filter, an empty result, and a named fund without a KID.
+# RESULT: the exact lines, in order, with figures from the table.
+def test_run_query_filters_and_sorts():
+    from fund_doc_assistant.answer.compare import run_query
+
+    fig, ids = _figures(), ["F01", "F02", "F03"]
+    base = {"min_value": None, "max_value": None, "no_fee": False, "order": "none", "top": None}
+
+    ranked = run_query({**base, "fields": ["sri"], "order": "desc"}, ids, [], fig, NAMES3, "en")
+    assert [line.split(":")[0] for line in ranked.text.splitlines()[1:]] == [
+        "- Beta FI",
+        "- Alpha Renta FI",
+        "- Alpha Internacional FI",
+    ]
+    low = run_query({**base, "fields": ["sri"], "max_value": 2}, ids, [], fig, NAMES3, "es")
+    assert low.text.endswith("- Alpha Internacional FI: SRI 2/7")
+    assert low.citations == [("Alpha Internacional FI (ES0000000002)", 3)]
+    no_fee = run_query(
+        {**base, "fields": ["entry_fee", "exit_fee"], "no_fee": True}, ids, [], fig, NAMES3, "ca"
+    )
+    assert "Alpha Renta FI" not in no_fee.text and "comissió de sortida: cap" in no_fee.text
+    none = run_query({**base, "fields": ["sri"], "min_value": 6}, ids, [], fig, NAMES3, "en")
+    assert none.text == "No fund in the corpus meets this condition." and none.citations == []
+    cheapest = run_query(
+        {**base, "fields": ["ongoing_costs_pct"], "order": "asc", "top": 1},
+        ids,
+        ["F09"],
+        fig,
+        {**NAMES3, "F09": "Gamma FI"},
+        "en",
+    )
+    assert "Alpha Internacional FI: ongoing costs 0.31% a year" in cheapest.text
+    assert "Gamma FI: no key information document" in cheapest.text
+
+
+# GOAL:   a comparison the table can answer skips the passage answer entirely.
+# RESULT: two model calls (guard, parse), a computed answer, one citation per fund.
+def test_pipeline_computes_comparisons_in_code():
+    calls = []
+
+    def chat(system, user, schema):
+        calls.append(schema)
+        if "advice" in schema.get("properties", {}):
+            return {"advice": False, "reason": "facts"}
+        return {
+            "fields": ["ongoing_costs_pct"],
+            "min_value": None,
+            "max_value": None,
+            "no_fee": False,
+            "order": "asc",
+            "top": None,
+        }
+
+    fig = {k: v for k, v in _figures().items() if k in NAMES}
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=NAMES), NAMES, chat, fig)
+    result = assistant.ask("Compara els costos de Alpha Renta i Alpha Internacional", "ca")
+    assert len(calls) == 2 and result.found and not result.refused
+    assert result.answer.splitlines()[1] == "- Alpha Internacional FI: costos corrents 0.31% l'any"
+    assert len(result.citations) == 2
+
+
+# GOAL:   broken JSON from the model gets one retry with a note; a second failure
+#         is a clear error.
+# RESULT: first call bad + second good → parsed dict; two bad → RuntimeError.
+def test_ollama_chat_retries_invalid_json(monkeypatch):
+    import io
+    import json as _json
+
+    import pytest
+
+    from fund_doc_assistant.answer import llm
+
+    replies = []
+
+    def fake_urlopen(request, timeout):
+        body = _json.loads(request.data)
+        content = replies.pop(0)
+        assert (llm.RETRY_NOTE in body["messages"][1]["content"]) == (len(replies) == 0)
+        return io.BytesIO(_json.dumps({"message": {"content": content}}).encode())
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", fake_urlopen)
+    chat = llm.ollama_chat()
+    replies[:] = ['{"found": tr', '{"found": true}']
+    assert chat("s", "u", {}) == {"found": True}
+    replies[:] = ['{"a', '{"b']
+    with pytest.raises(RuntimeError, match="invalid JSON"):
+        chat("s", "u", {})

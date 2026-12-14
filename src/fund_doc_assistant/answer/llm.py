@@ -21,16 +21,30 @@ OLLAMA_CHAT_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434") + "/api
 
 # A chat function takes (system prompt, user message, JSON schema) and returns the
 # parsed JSON object. Tests pass a fake one; the app uses ollama_chat().
+NUM_PREDICT = 1000
+RETRY_NOTE = (
+    "\n\nYour previous reply was not valid JSON. Reply again with valid JSON only, "
+    "short, and in the language the instructions ask for."
+)
+
 ChatFn = Callable[[str, str, dict[str, object]], dict[str, object]]
 
 
 # GOAL:   one structured call to the local model.
 # HOW:    POST /api/chat with stream=false, format=<schema>, temperature 0, a reply
-#         length cap and a 4-minute timeout; parse the
-#         message content as JSON.
+#         length cap and a 4-minute timeout; parse the message content as JSON.
+#         If the JSON is broken (cut off at the cap, or the model drifted into
+#         another language and never closed the string), retry once with a note
+#         asking for a short reply in the requested language.
 # RESULT: a dict matching the schema, or a RuntimeError that says how to fix the setup.
 def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> ChatFn:
     def chat(system: str, user: str, schema: dict[str, object]) -> dict[str, object]:
+        try:
+            return call(system, user, schema)
+        except ValueError:
+            return call(system, user + RETRY_NOTE, schema)
+
+    def call(system: str, user: str, schema: dict[str, object]) -> dict[str, object]:
         body = {
             "model": model,
             "messages": [
@@ -40,8 +54,9 @@ def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> 
             "stream": False,
             "format": schema,
             # num_predict caps the reply: constrained JSON output can occasionally loop
-            # (repeating whitespace) until the timeout; 600 tokens is plenty here.
-            "options": {"temperature": 0, "num_predict": 600},
+            # (repeating whitespace) until the timeout. 600 cut off list answers
+            # (dev Q15, Q36), so the cap is 1000.
+            "options": {"temperature": 0, "num_predict": NUM_PREDICT},
         }
         request = urllib.request.Request(
             url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
@@ -60,6 +75,8 @@ def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> 
         try:
             return json.loads(content)
         except json.JSONDecodeError as error:  # e.g. cut off by num_predict
-            raise RuntimeError(f"Model returned invalid JSON: {content[:200]!r}") from error
+            if user.endswith(RETRY_NOTE):
+                raise RuntimeError(f"Model returned invalid JSON: {content[:200]!r}") from error
+            raise ValueError("invalid JSON") from error
 
     return chat

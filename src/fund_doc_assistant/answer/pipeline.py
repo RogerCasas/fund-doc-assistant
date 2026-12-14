@@ -3,7 +3,9 @@ The full question → answer path, shared by the API, the CLI and the eval.
 
 PLAN
   guardrail (advice? → fixed refusal) → retrieval (fund routing + dense/BM25)
-  → key-figure passages for comparison / corpus-wide questions (answer.fields)
+  → comparison / corpus-wide question? the model parses it into a table query and
+    code filters and sorts the checked key figures (answer.compare); if no table
+    column fits, key-figure passages go to the normal answer step (answer.fields)
   → grounded answer with citations. Configuration comes from environment variables
   so the same code runs on a laptop, in Docker and in tests:
     FDA_DATA_DIR      folder with chunks.jsonl and manifest.csv (default: repo data/)
@@ -17,6 +19,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from fund_doc_assistant.answer.compare import parse_query, run_query
 from fund_doc_assistant.answer.fields import (
     KeyFigures,
     figures_hit,
@@ -116,7 +119,8 @@ class Assistant:
     # HOW:    1) advice → fixed refusal, no retrieval; 2) retrieve 5 chunks per named
     #         fund (8 when no fund is named, since the answer may span funds), plus
     #         the chunk that follows each hit;
-    #         3) comparison or corpus-wide question → one key-figures passage per
+    #         3) comparison the table can answer → computed in code (answer.compare);
+    #         other comparison or corpus-wide question → one key-figures passage per
     #         relevant fund first; with no named fund, only 3 retrieved chunks follow
     #         (corpus-wide retrieval mostly adds noise, e.g. "día hábil" rules);
     #         4) grounded answer with citations.
@@ -127,6 +131,11 @@ class Assistant:
             return Result(REFUSALS[language], [], True, True, [])
         named = find_funds(question, self.fund_names)
         compare = bool(self.figures) and is_comparison(question, named)
+        if compare and (query := parse_query(question, self.chat)):
+            chosen = select_funds(question, named, self.figures)
+            missing = [f for f in named if f not in self.figures]
+            table = run_query(query, chosen, missing, self.figures, self.fund_names, language)
+            return Result(table.text, table.citations, False, True, [])
         k = 5 if named else (3 if compare else 8)
         hits = self.with_neighbours(search(self.retriever, question, self.fund_names, k_per_fund=k))
         if compare:
