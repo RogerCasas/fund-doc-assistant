@@ -2,10 +2,12 @@
 Run the eval questions through the full assistant and score what can be scored
 automatically.
 
-TWO SETS
+QUESTION SETS
   dev      data/eval/questions.csv (50 Qs). We look at its failures and fix things,
            so its scores are optimistic (the system is fitted to it).
-  heldout  data/eval/heldout.csv (20 Qs, frozen 2026-12-14). Never used to decide a
+  heldout  data/eval/heldout.csv (20 Qs, frozen 2026-12-14). Its failures were studied at
+           the end of M4, so it is now "spent": kept for comparison, no longer the honest number.
+  heldout2 data/eval/heldout2.csv (20 new Qs, frozen 2026-12-14, M5). Never used to decide a
            fix; run it at milestones and report it as the honest number.
 
 PLAN
@@ -18,10 +20,10 @@ PLAN
     - abstention on "none" questions: the answer must say "not in the documents";
     - citation coverage: on questions labelled with funds in retrieval.csv, the
       citations must include every expected fund;
-    - key-fact accuracy (heldout only): every ";"-separated regex in the keys column
+    - key-fact accuracy (held-out sets only): every ";"-separated regex in the keys column
       must appear in the answer (a cheap check that the figure or name is right);
     - median seconds per question (local models are slow on CPU; worth knowing).
-  Run:  python scripts/eval_answers.py  [--set heldout]  [--only 1,19,24]  [--json m.json]
+  Run:  python scripts/eval_answers.py  [--set heldout2]  [--only 1,19,24]  [--json m.json]
 """
 
 import argparse
@@ -52,9 +54,13 @@ def expected_funds() -> dict[str, list[str]]:
 # GOAL:   run the questions and print the metrics.
 # HOW:    Assistant.ask per question; cited fund ids are read from the "(ISIN)" label.
 # RESULT: metrics on stdout, raw outputs in data/eval/answers_<model>.jsonl.
+# Question sets: name -> file in data/eval/.
+SETS = {"dev": "questions.csv", "heldout": "heldout.csv", "heldout2": "heldout2.csv"}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--set", choices=["dev", "heldout"], default="dev")
+    parser.add_argument("--set", choices=sorted(SETS), default="dev")
     parser.add_argument("--json", type=Path, help="also write the metrics here (for CI)")
     parser.add_argument("--only", help="comma-separated ids or ranges, e.g. 1,19,31-50")
     args = parser.parse_args()
@@ -67,9 +73,9 @@ def main() -> int:
     for line in (ROOT / "data" / "chunks.jsonl").read_text(encoding="utf-8").splitlines():
         c = json.loads(line)
         isin_to_fund[c["isin"]] = c["fund_id"]
-    file = "heldout.csv" if args.set == "heldout" else "questions.csv"
+    file = SETS[args.set]
     questions = list(csv.DictReader((EVAL / file).open(encoding="utf-8")))
-    if args.set == "heldout":  # held-out rows carry their own fund labels
+    if args.set != "dev":  # held-out rows carry their own fund labels
         funds_by_q = {q["qid"]: [f for f in q["fund_ids"].split(";") if f] for q in questions}
     else:
         funds_by_q = expected_funds()
@@ -81,7 +87,7 @@ def main() -> int:
         questions = [q for q in questions if q["qid"] in wanted]
 
     model = os.environ.get("OLLAMA_MODEL", DEFAULT_CHAT_MODEL)
-    suffix = "_heldout" if args.set == "heldout" else ""
+    suffix = "" if args.set == "dev" else f"_{args.set}"
     out_path = EVAL / f"answers_{model.replace(':', '_').replace('/', '_')}{suffix}.jsonl"
     tp = fp = fn = 0
     abstain, coverage, keyed, seconds = [], [], [], []
