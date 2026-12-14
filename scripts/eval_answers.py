@@ -1,0 +1,121 @@
+"""
+Run the 50 eval questions through the full assistant and score what can be scored
+automatically.
+
+PLAN
+  For every question in data/eval/questions.csv: ask, time it, save the output to
+  data/eval/answers_<model>.jsonl (git-ignored: it contains text from the KIDs) so
+  answer correctness can be graded by hand later. Automatic metrics:
+    - refusal precision / recall: "refuse" questions must be refused, all others not
+      (false refusals of "border" questions count against precision);
+    - abstention on "none" questions: the answer must say "not in the documents";
+    - citation coverage: on questions labelled with funds in retrieval.csv, the
+      citations must include every expected fund;
+    - median seconds per question (local models are slow on CPU; worth knowing).
+  Run:  python scripts/eval_answers.py  [--only 1,19,24]
+"""
+
+import argparse
+import csv
+import json
+import os
+import statistics
+import sys
+import time
+from pathlib import Path
+
+from fund_doc_assistant.answer.llm import DEFAULT_CHAT_MODEL
+from fund_doc_assistant.answer.pipeline import Assistant
+
+ROOT = Path(__file__).resolve().parents[1]
+EVAL = ROOT / "data" / "eval"
+
+
+# GOAL:   which funds each question is about (only where labelled).
+# HOW:    read the fund_ids column of retrieval.csv by question id.
+# RESULT: {qid: ["F01", ...]}.
+def expected_funds() -> dict[str, list[str]]:
+    rows = csv.DictReader((EVAL / "retrieval.csv").open(encoding="utf-8"))
+    return {r["qid"]: [f for f in r["fund_ids"].split(";") if f] for r in rows}
+
+
+# GOAL:   run the questions and print the metrics.
+# HOW:    Assistant.ask per question; cited fund ids are read from the "(ISIN)" label.
+# RESULT: metrics on stdout, raw outputs in data/eval/answers_<model>.jsonl.
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", help="comma-separated question ids")
+    args = parser.parse_args()
+    try:
+        assistant = Assistant.from_env()
+    except (FileNotFoundError, RuntimeError) as error:
+        print(error)
+        return 1
+    isin_to_fund = {}
+    for line in (ROOT / "data" / "chunks.jsonl").read_text(encoding="utf-8").splitlines():
+        c = json.loads(line)
+        isin_to_fund[c["isin"]] = c["fund_id"]
+    funds_by_q = expected_funds()
+    questions = list(csv.DictReader((EVAL / "questions.csv").open(encoding="utf-8")))
+    if args.only:
+        wanted = set(args.only.split(","))
+        questions = [q for q in questions if q["qid"] in wanted]
+
+    model = os.environ.get("OLLAMA_MODEL", DEFAULT_CHAT_MODEL)
+    out_path = EVAL / f"answers_{model.replace(':', '_').replace('/', '_')}.jsonl"
+    tp = fp = fn = 0
+    abstain, coverage, seconds = [], [], []
+    with out_path.open("w", encoding="utf-8") as out:
+        for q in questions:
+            start = time.perf_counter()
+            r = assistant.ask(q["question"], q["lang"])
+            seconds.append(time.perf_counter() - start)
+            refuse = q["type"] == "refuse"
+            tp += refuse and r.refused
+            fp += (not refuse) and r.refused
+            fn += refuse and not r.refused
+            if q["type"] == "none":
+                abstain.append(not r.found)
+            cited = {
+                isin_to_fund.get(d.rsplit("(", 1)[-1].rstrip(")"), "?") for d, _ in r.citations
+            }
+            expected = funds_by_q.get(q["qid"], [])
+            if expected and not r.refused:
+                coverage.append(set(expected) <= cited)
+            flag = "REFUSED" if r.refused else ("not found" if not r.found else "")
+            print(f"Q{q['qid']:>2} {q['type']:<6} {seconds[-1]:5.1f}s {flag:<9} {r.answer[:90]!r}")
+            out.write(
+                json.dumps(
+                    {
+                        "qid": q["qid"],
+                        "type": q["type"],
+                        "lang": q["lang"],
+                        "question": q["question"],
+                        "answer": r.answer,
+                        "citations": r.citations,
+                        "refused": r.refused,
+                        "found": r.found,
+                        "seconds": round(seconds[-1], 1),
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+
+    def pct(xs: list[bool]) -> str:
+        return f"{sum(xs) / len(xs):.2f} (n={len(xs)})" if xs else "n/a"
+
+    print(f"\nmodel {model} · {len(questions)} questions · outputs in {out_path.name}")
+    print(
+        f"refusal precision {tp / (tp + fp) if tp + fp else float('nan'):.2f}"
+        f" · recall {tp / (tp + fn) if tp + fn else float('nan'):.2f}"
+        f" (refused {tp + fp}, should refuse {tp + fn})"
+    )
+    print(f"abstention on not-in-corpus questions {pct(abstain)}")
+    print(f"citation coverage of expected funds    {pct(coverage)}")
+    print(f"median seconds per question            {statistics.median(seconds):.1f}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

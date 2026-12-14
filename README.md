@@ -15,6 +15,7 @@ Inspired by public announcements of AI fund assistants for private bankers. Not 
 - **Every answer cites document and page.**
 - **Comparison tables** for 2–4 funds (costs, risk indicator, holding period), built from extracted fields so the numbers stay exact.
 - **Advice refusal:** questions that ask for a personal recommendation get a polite refusal and a pointer to a banker (MiFID II: information vs advice).
+- **Runs fully local and free:** retrieval and answers use open models through [Ollama](https://ollama.com) (bge-m3 embeddings, a 7–8B chat model). No API key, and no document text leaves the machine.
 - FastAPI + Docker. GitHub Actions runs lint, tests and the evaluation on every push.
 
 ## Results
@@ -50,6 +51,14 @@ ollama pull bge-m3                 # local embedding model, free, runs offline
 # if that download is blocked: ollama pull hf.co/gpustack/bge-m3-gguf  (then add --model hf.co/gpustack/bge-m3-gguf)
 python scripts/search.py "¿Cuál es el SRI de Cobas Renta?"     # dense by default
 python scripts/eval_retrieval.py   # compares bm25 / dense / hybrid, with and without routing
+```
+Ask questions (local chat model via Ollama):
+```bash
+ollama pull qwen2.5:7b             # ~4.7 GB; any Ollama chat model works (set OLLAMA_MODEL)
+set FDA_EMBED_MODEL=hf.co/gpustack/bge-m3-gguf   # only if you pulled bge-m3 from Hugging Face (PowerShell: $env:FDA_EMBED_MODEL=...)
+python scripts/ask.py "Quin és l'indicador de risc de Cobas Renta?" --lang ca
+python scripts/eval_answers.py     # 50 questions: refusal precision/recall, abstention, citations, speed
+uvicorn fund_doc_assistant.main:app   # POST /ask at http://localhost:8000/docs
 ```
 With Docker:
 ```bash

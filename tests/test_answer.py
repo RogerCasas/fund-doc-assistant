@@ -1,0 +1,122 @@
+"""
+Tests for the guardrail, grounded answers and the /ask wiring, with a fake LLM.
+
+GOAL / HOW / RESULT per test: each test names the behaviour it protects.
+"""
+
+from fastapi.testclient import TestClient
+
+import fund_doc_assistant.main as main
+from fund_doc_assistant.answer.generate import NOT_FOUND, answer_question, build_context
+from fund_doc_assistant.answer.guard import REFUSALS
+from fund_doc_assistant.answer.pipeline import Assistant
+from fund_doc_assistant.main import app
+from fund_doc_assistant.retrieve.bm25 import BM25Index, Hit
+
+NAMES = {"F01": "Alpha Renta FI", "F02": "Alpha Internacional FI"}
+CHUNKS = [
+    {
+        "chunk_id": "F01-p2-1",
+        "fund_id": "F01",
+        "isin": "ES0000000001",
+        "page": 2,
+        "section": "risks",
+        "text": "Indicador de riesgo: clase 2 en una escala de 7.",
+    },
+    {
+        "chunk_id": "F02-p2-1",
+        "fund_id": "F02",
+        "isin": "ES0000000002",
+        "page": 2,
+        "section": "risks",
+        "text": "Indicador de riesgo: clase 5 en una escala de 7.",
+    },
+]
+
+
+# GOAL:   a scripted stand-in for the local model.
+# HOW:    answer the guard schema (has "advice") from a flag, the answer schema from a
+#         canned dict; record every call.
+# RESULT: a ChatFn with a .calls list.
+def fake_chat(advice: bool = False, answer: dict | None = None):
+    calls = []
+
+    def chat(system, user, schema):
+        calls.append((system, user))
+        if "advice" in schema["properties"]:
+            return {"advice": advice, "reason": "test"}
+        return answer or {"found": True, "answer": "SRI 2/7.", "sources": [1]}
+
+    chat.calls = calls
+    return chat
+
+
+def hits() -> list[Hit]:
+    return [Hit(c, 1.0) for c in CHUNKS]
+
+
+# GOAL:   passages are numbered and labelled with fund, ISIN and page.
+# RESULT: "[1] Alpha Renta FI (ES0000000001), page 2:" and the matching label map.
+def test_build_context_labels():
+    text, labels = build_context(hits(), NAMES)
+    assert text.startswith("[1] Alpha Renta FI (ES0000000001), page 2:")
+    assert labels[2] == ("Alpha Internacional FI (ES0000000002)", 2)
+
+
+# GOAL:   citations come from passage numbers, invented numbers are dropped, no duplicates.
+# RESULT: sources [2, 9, 2] → one citation for passage 2.
+def test_answer_citations_are_checked():
+    chat = fake_chat(answer={"found": True, "answer": "Clase 5.", "sources": [2, 9, 2]})
+    result = answer_question("SRI?", "es", hits(), NAMES, chat)
+    assert result.citations == [("Alpha Internacional FI (ES0000000002)", 2)]
+
+
+# GOAL:   "not in the documents" is a fixed text in the user's language, with no citations.
+# RESULT: found=False → NOT_FOUND["ca"]; no hits → no model call at all.
+def test_not_found_is_fixed_text():
+    chat = fake_chat(answer={"found": False, "answer": "", "sources": []})
+    result = answer_question("Rendibilitat?", "ca", hits(), NAMES, chat)
+    assert (result.text, result.citations, result.found) == (NOT_FOUND["ca"], [], False)
+    empty = fake_chat()
+    assert answer_question("x?", "en", [], NAMES, empty).text == NOT_FOUND["en"]
+    assert empty.calls == []
+
+
+# GOAL:   advice questions get the fixed refusal and skip retrieval and answering.
+# RESULT: refused=True, Spanish refusal text, exactly one model call (the guard).
+def test_pipeline_refuses_advice():
+    chat = fake_chat(advice=True)
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=NAMES), NAMES, chat)
+    result = assistant.ask("¿Me conviene comprar Alpha Renta?", "es")
+    assert result.refused and result.answer == REFUSALS["es"]
+    assert len(chat.calls) == 1
+
+
+# GOAL:   factual questions go guard → retrieval (routed) → answer.
+# RESULT: two model calls; the answer prompt contains only the named fund's passage.
+def test_pipeline_answers_with_routing():
+    chat = fake_chat()
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=NAMES), NAMES, chat)
+    result = assistant.ask("Quin és el risc de Alpha Renta?", "ca")
+    assert not result.refused and result.found
+    assert result.citations == [("Alpha Renta FI (ES0000000001)", 2)]
+    assert len(chat.calls) == 2 and "ES0000000002" not in chat.calls[1][1]
+    assert "Catalan" in chat.calls[1][0]
+
+
+# GOAL:   the API returns the pipeline's result in the agreed shape.
+# HOW:    put an assistant with the fake model in place of the lazily built one.
+# RESULT: 200 with answer, citations (document + page) and refused.
+def test_api_ask_uses_pipeline(monkeypatch):
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=NAMES), NAMES, fake_chat())
+    monkeypatch.setattr(main, "_assistant", assistant)
+    body = (
+        TestClient(app)
+        .post("/ask", json={"question": "Risc de Alpha Renta?", "language": "ca"})
+        .json()
+    )
+    assert body == {
+        "answer": "SRI 2/7.",
+        "citations": [{"document": "Alpha Renta FI (ES0000000001)", "page": 2}],
+        "refused": False,
+    }

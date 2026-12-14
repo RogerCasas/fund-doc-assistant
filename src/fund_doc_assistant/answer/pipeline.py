@@ -1,0 +1,80 @@
+"""
+The full question → answer path, shared by the API, the CLI and the eval.
+
+PLAN
+  guardrail (advice? → fixed refusal) → retrieval (fund routing + dense/BM25)
+  → grounded answer with citations. Configuration comes from environment variables
+  so the same code runs on a laptop, in Docker and in tests:
+    FDA_DATA_DIR      folder with chunks.jsonl and manifest.csv (default: repo data/)
+    FDA_RETRIEVER     dense | bm25 | hybrid (default dense, the M3 winner)
+    FDA_EMBED_MODEL   Ollama embedding model (default bge-m3)
+    OLLAMA_MODEL      Ollama chat model (default qwen2.5:7b)
+"""
+
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from fund_doc_assistant.answer.generate import answer_question
+from fund_doc_assistant.answer.guard import REFUSALS, is_advice
+from fund_doc_assistant.answer.llm import ChatFn, ollama_chat
+from fund_doc_assistant.ingest.manifest import load_manifest
+from fund_doc_assistant.retrieve.build import build_retriever
+from fund_doc_assistant.retrieve.dense import DEFAULT_MODEL
+from fund_doc_assistant.retrieve.hybrid import Retriever
+from fund_doc_assistant.retrieve.router import find_funds, search
+
+DEFAULT_DATA = Path(__file__).resolve().parents[3] / "data"
+
+
+@dataclass(frozen=True)
+class Result:
+    answer: str
+    citations: list[tuple[str, int]]
+    refused: bool
+    found: bool
+    retrieved: list[dict[str, object]]  # the chunks shown to the model (for the eval)
+
+
+class Assistant:
+    """Holds the retriever, fund names and chat model; answers questions."""
+
+    def __init__(self, retriever: Retriever, fund_names: dict[str, str], chat: ChatFn) -> None:
+        self.retriever, self.fund_names, self.chat = retriever, fund_names, chat
+
+    # GOAL:   build the assistant from files and environment variables.
+    # HOW:    load chunks and manifest, build the retriever, connect the chat model.
+    # RESULT: an Assistant, or FileNotFoundError if the corpus wasn't built yet.
+    @classmethod
+    def from_env(cls) -> "Assistant":
+        data = Path(os.environ.get("FDA_DATA_DIR", DEFAULT_DATA))
+        path = data / "chunks.jsonl"
+        if not path.exists():
+            raise FileNotFoundError(
+                f"{path} not found: run scripts/fetch.py and scripts/build_chunks.py first."
+            )
+        chunks = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        names = {f.fund_id: f.fund for f in load_manifest(data / "manifest.csv")}
+        retriever = build_retriever(
+            os.environ.get("FDA_RETRIEVER", "dense"),
+            chunks,
+            names,
+            data,
+            model=os.environ.get("FDA_EMBED_MODEL", DEFAULT_MODEL),
+        )
+        return cls(retriever, names, ollama_chat())
+
+    # GOAL:   answer one question end to end.
+    # HOW:    1) advice → fixed refusal, no retrieval; 2) retrieve 5 chunks per named
+    #         fund (8 when no fund is named, since the answer may span funds);
+    #         3) grounded answer with citations.
+    # RESULT: a Result with everything the API and the eval need.
+    def ask(self, question: str, language: str) -> Result:
+        advice, _reason = is_advice(question, self.chat)
+        if advice:
+            return Result(REFUSALS[language], [], True, True, [])
+        k = 5 if find_funds(question, self.fund_names) else 8
+        hits = search(self.retriever, question, self.fund_names, k_per_fund=k)
+        answer = answer_question(question, language, hits, self.fund_names, self.chat)
+        return Result(answer.text, answer.citations, False, answer.found, [h.chunk for h in hits])

@@ -16,3 +16,4 @@ data/pdfs/
 data/pages/
 data/chunks.jsonl
 data/embeddings/
+data/eval/answers_*.jsonl

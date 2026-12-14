@@ -1,0 +1,62 @@
+"""
+A minimal client for a local chat model served by Ollama.
+
+PLAN
+  Everything runs on the user's laptop: no API key, no cost, and no KID text sent
+  to a third party. We ask the model for JSON that follows a schema (Ollama's
+  `format` field), so the code never has to parse free text. Temperature 0 keeps
+  answers repeatable, which the eval needs.
+  The model is chosen with the OLLAMA_MODEL environment variable (default
+  qwen2.5:7b); OLLAMA_URL points at a non-default Ollama host.
+"""
+
+import json
+import os
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+
+DEFAULT_CHAT_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
+OLLAMA_CHAT_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434") + "/api/chat"
+
+# A chat function takes (system prompt, user message, JSON schema) and returns the
+# parsed JSON object. Tests pass a fake one; the app uses ollama_chat().
+ChatFn = Callable[[str, str, dict[str, object]], dict[str, object]]
+
+
+# GOAL:   one structured call to the local model.
+# HOW:    POST /api/chat with stream=false, format=<schema>, temperature 0; parse the
+#         message content as JSON.
+# RESULT: a dict matching the schema, or a RuntimeError that says how to fix the setup.
+def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> ChatFn:
+    def chat(system: str, user: str, schema: dict[str, object]) -> dict[str, object]:
+        body = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "stream": False,
+            "format": schema,
+            "options": {"temperature": 0},
+        }
+        request = urllib.request.Request(
+            url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=600) as response:
+                content = json.loads(response.read())["message"]["content"]
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                raise RuntimeError(
+                    f"Ollama has no model {model!r}. Run `ollama pull {model}`."
+                ) from error
+            raise RuntimeError(f"Ollama chat failed ({error}).") from error
+        except OSError as error:
+            raise RuntimeError(f"Ollama chat failed ({error}). Is Ollama running?") from error
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError as error:
+            raise RuntimeError(f"Model returned invalid JSON: {content[:200]!r}") from error
+
+    return chat
