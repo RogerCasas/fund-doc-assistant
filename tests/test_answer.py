@@ -202,3 +202,54 @@ def test_label_only_answer_is_retried():
     a = answer_question("¿SRI?", "es", hits(), NAMES, chat)
     assert len(calls) == 2 and "only named a document" in calls[1]
     assert a.found and a.text == "El indicador de riesgo es 2."
+
+
+# GOAL:   comparison questions are detected; plain fact questions are not.
+# RESULT: two named funds or a comparison word → True; one-fund fact → False.
+def test_is_comparison():
+    from fund_doc_assistant.answer.fields import is_comparison
+
+    assert is_comparison("Compara Alpha Renta i Alpha Internacional", ["F01", "F02"])
+    assert is_comparison("Quins fons del corpus no cobren comissió d'entrada?", [])
+    assert is_comparison("Which has the lowest ongoing costs?", [])
+    assert not is_comparison("Quin és el risc de Alpha Renta?", ["F01"])
+
+
+# GOAL:   the real manifest and kid_fields.csv join for every fetched KID, and a
+#         category word narrows a corpus-wide question.
+# RESULT: 24 funds with figures; "renda fixa" keeps bond / money-market funds only.
+def test_key_figures_and_category_filter():
+    from pathlib import Path
+
+    from fund_doc_assistant.answer.fields import load_key_figures, select_funds
+    from fund_doc_assistant.ingest.manifest import load_manifest
+
+    data = Path(__file__).resolve().parents[1] / "data"
+    figures = load_key_figures(data / "kid_fields.csv", load_manifest(data / "manifest.csv"))
+    assert len(figures) == 24 and figures["F09"].ongoing_costs_pct == "0.30"
+    bonds = select_funds("Taula del període recomanat dels fons de renda fixa", [], figures)
+    assert "F13" in bonds and "F14" in bonds and "F12" not in bonds
+
+
+# GOAL:   a comparison question puts one key-figures passage per fund before the
+#         retrieved chunks, and its citation points at that fund's KID page.
+# RESULT: the model sees "Key figures" passages; the citation is (fund label, page 3).
+def test_pipeline_adds_key_figures_for_comparisons():
+    from fund_doc_assistant.answer.fields import KeyFigures
+
+    figures = {
+        fid: KeyFigures(fid, isin, "bond", "2", "3", "0.10", "none", "none", "none", "acc", 3)
+        for fid, isin in (("F01", "ES0000000001"), ("F02", "ES0000000002"))
+    }
+    seen = []
+
+    def chat(system, user, schema):
+        if "advice" in schema.get("properties", {}):
+            return {"advice": False, "reason": "facts"}
+        seen.append(user)
+        return {"found": True, "answer": "Tots dos: 0.10% l'any.", "sources": [1]}
+
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=NAMES), NAMES, chat, figures)
+    result = assistant.ask("Compara els costos de Alpha Renta i Alpha Internacional", "ca")
+    assert "[1] Alpha Renta FI (ES0000000001), page 3:\nKey figures" in seen[0]
+    assert result.citations == [("Alpha Renta FI (ES0000000001)", 3)]
