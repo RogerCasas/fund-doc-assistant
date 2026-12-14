@@ -3,6 +3,7 @@ The full question → answer path, shared by the API, the CLI and the eval.
 
 PLAN
   guardrail (advice? → fixed refusal) → retrieval (fund routing + dense/BM25)
+  → key-figure passages for comparison / corpus-wide questions (answer.fields)
   → grounded answer with citations. Configuration comes from environment variables
   so the same code runs on a laptop, in Docker and in tests:
     FDA_DATA_DIR      folder with chunks.jsonl and manifest.csv (default: repo data/)
@@ -16,6 +17,13 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from fund_doc_assistant.answer.fields import (
+    KeyFigures,
+    figures_hit,
+    is_comparison,
+    load_key_figures,
+    select_funds,
+)
 from fund_doc_assistant.answer.generate import answer_question
 from fund_doc_assistant.answer.guard import REFUSALS, is_advice
 from fund_doc_assistant.answer.llm import ChatFn, ollama_chat
@@ -41,8 +49,15 @@ class Result:
 class Assistant:
     """Holds the retriever, fund names and chat model; answers questions."""
 
-    def __init__(self, retriever: Retriever, fund_names: dict[str, str], chat: ChatFn) -> None:
+    def __init__(
+        self,
+        retriever: Retriever,
+        fund_names: dict[str, str],
+        chat: ChatFn,
+        figures: dict[str, KeyFigures] | None = None,
+    ) -> None:
         self.retriever, self.fund_names, self.chat = retriever, fund_names, chat
+        self.figures = figures or {}
         # Position of every chunk, to find the one that follows a hit (same page).
         self._index = {str(c["chunk_id"]): i for i, c in enumerate(retriever.chunks)}
 
@@ -58,7 +73,8 @@ class Assistant:
                 f"{path} not found: run scripts/fetch.py and scripts/build_chunks.py first."
             )
         chunks = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-        names = {f.fund_id: f.fund for f in load_manifest(data / "manifest.csv")}
+        funds = load_manifest(data / "manifest.csv")
+        names = {f.fund_id: f.fund for f in funds}
         retriever = build_retriever(
             os.environ.get("FDA_RETRIEVER", "dense"),
             chunks,
@@ -66,7 +82,8 @@ class Assistant:
             data,
             model=os.environ.get("FDA_EMBED_MODEL", DEFAULT_MODEL),
         )
-        return cls(retriever, names, ollama_chat())
+        figures = load_key_figures(data / "kid_fields.csv", funds)
+        return cls(retriever, names, ollama_chat(), figures)
 
     # GOAL:   don't lose a fact that sits just after the chunk that was found.
     # HOW:    chunks are cut every ~900 characters, so a heading ("Indicador de riesgo")
@@ -99,13 +116,23 @@ class Assistant:
     # HOW:    1) advice → fixed refusal, no retrieval; 2) retrieve 5 chunks per named
     #         fund (8 when no fund is named, since the answer may span funds), plus
     #         the chunk that follows each hit;
-    #         3) grounded answer with citations.
+    #         3) comparison or corpus-wide question → one key-figures passage per
+    #         relevant fund first; with no named fund, only 3 retrieved chunks follow
+    #         (corpus-wide retrieval mostly adds noise, e.g. "día hábil" rules);
+    #         4) grounded answer with citations.
     # RESULT: a Result with everything the API and the eval need.
     def ask(self, question: str, language: str) -> Result:
         advice, _reason = is_advice(question, self.chat)
         if advice:
             return Result(REFUSALS[language], [], True, True, [])
-        k = 5 if find_funds(question, self.fund_names) else 8
+        named = find_funds(question, self.fund_names)
+        compare = bool(self.figures) and is_comparison(question, named)
+        k = 5 if named else (3 if compare else 8)
         hits = self.with_neighbours(search(self.retriever, question, self.fund_names, k_per_fund=k))
+        if compare:
+            table = [
+                figures_hit(self.figures[f]) for f in select_funds(question, named, self.figures)
+            ]
+            hits = table + hits
         answer = answer_question(question, language, hits, self.fund_names, self.chat)
         return Result(answer.text, answer.citations, False, answer.found, [h.chunk for h in hits])
