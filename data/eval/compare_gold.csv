@@ -1,0 +1,15 @@
+qid,set,fields,expected,check
+11,dev,ongoing_costs_pct,F01;F03;F11,set
+12,dev,sri,F12;F02,order
+13,dev,ongoing_costs_pct;sri;rhp_years,F09,set
+14,dev,rhp_years,F02;F05;F13;F14;F19;F23;F26,set
+15,dev,sri,F05;F07;F14;F19;F24,set
+36,dev,sri;ongoing_costs_pct;rhp_years,F07;F08,set
+37,dev,ongoing_costs_pct,F11;F12;F09,order
+38,dev,entry_fee;exit_fee,F02;F04;F05;F06;F07;F08;F11;F12;F13;F14;F15;F17;F19;F20;F21;F22;F23;F25;F26;F27,set
+39,dev,sri,F03;F25;F01;F04;F06;F09;F11;F12;F15;F17;F27;F08,monotonic
+50,dev,sri,,set
+111,heldout,ongoing_costs_pct,F13;F19,set
+112,heldout,ongoing_costs_pct,F25;F26;F23,order
+113,heldout,rhp_years,F20;F22,order
+114,heldout,sri,F03;F25,set

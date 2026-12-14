@@ -21,7 +21,7 @@ PLAN
     - key-fact accuracy (heldout only): every ";"-separated regex in the keys column
       must appear in the answer (a cheap check that the figure or name is right);
     - median seconds per question (local models are slow on CPU; worth knowing).
-  Run:  python scripts/eval_answers.py  [--set heldout]  [--only 1,19,24]
+  Run:  python scripts/eval_answers.py  [--set heldout]  [--only 1,19,24]  [--json m.json]
 """
 
 import argparse
@@ -55,6 +55,7 @@ def expected_funds() -> dict[str, list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--set", choices=["dev", "heldout"], default="dev")
+    parser.add_argument("--json", type=Path, help="also write the metrics here (for CI)")
     parser.add_argument("--only", help="comma-separated ids or ranges, e.g. 1,19,31-50")
     args = parser.parse_args()
     try:
@@ -150,6 +151,24 @@ def main() -> int:
     print(f"median seconds per question            {statistics.median(seconds):.1f}")
     if errors:
         print(f"errors (not scored)                    {errors}")
+    if args.json:
+
+        def rate(xs: list[bool]) -> float | None:
+            return round(sum(xs) / len(xs), 3) if xs else None
+
+        metrics = {
+            "set": args.set,
+            "model": model,
+            "questions": len(questions),
+            "refusal_precision": round(tp / (tp + fp), 3) if tp + fp else None,
+            "refusal_recall": round(tp / (tp + fn), 3) if tp + fn else None,
+            "abstention": rate(abstain),
+            "citation_coverage": rate(coverage),
+            "key_fact_accuracy": rate(keyed),
+            "median_seconds": round(statistics.median(seconds), 1) if seconds else None,
+            "errors": errors,
+        }
+        args.json.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     return 0
 
 

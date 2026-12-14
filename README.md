@@ -19,7 +19,10 @@ Inspired by public announcements of AI fund assistants for private bankers. Not 
 - FastAPI + Docker. GitHub Actions runs lint, tests and the evaluation on every push.
 
 ## Results
-_Coming in milestone 5:_ retrieval hit rate, answer correctness, citation accuracy and refusal accuracy on a 50-question CA/ES/EN eval set.
+How the evaluation runs:
+- **On every push** (CI, no model, no KIDs): lint, unit tests and a gold check of the computed comparisons (`scripts/eval_compare.py`, 14 questions).
+- **Weekly and on demand** (GitHub Actions → *Eval*): fetches the KIDs from their public sources, starts Ollama on the runner, and runs the retrieval and answer evals. The metrics appear on the run page and as a JSON artifact; no KID text or answer leaves the runner.
+- **Locally**: the same scripts, faster on a laptop (see *Run it locally*).
 
 Retrieval check (M3, 24 KIDs, 29 questions, k = 5 per fund). "Tune" = the 20 questions used to tune the BM25 term map; "held-out" = 9 added afterwards (7 name no fund). Embeddings: bge-m3 (quantised GGUF, 437 MB, from Hugging Face) via Ollama, run locally.
 

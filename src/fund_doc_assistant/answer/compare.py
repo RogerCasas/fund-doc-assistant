@@ -52,6 +52,10 @@ ASC_RE = re.compile(
     r"lowest|cheapest|lower|least|shorter|mes baix|mas baj|menor|mes barat|mas barat|"
     r"mes curt|mas cort"
 )
+# "SRI 5", "SRI de 5", "risc 5", "risk class 5": an exact value when no bound is given.
+EQUAL_RE = re.compile(
+    r"\b(?:sri|risc|riesgo|risk)\b\D{0,20}?\b([1-7])\b(?!\s*(?:/|de|of|sobre)\s*7)"
+)
 TABLE_RE = re.compile(r"taula|tabla|table|compar|rank|ordena|list|llista|lista")
 
 PARSE_SYSTEM = """You turn a question about investment funds into a query over a \
@@ -156,22 +160,31 @@ def parse_query(question: str, chat: ChatFn) -> dict[str, object] | None:
     ]
     if not fields:
         return None
-    return {**query, "fields": fields, **guards(text, query)}
+    guarded = guards(text, query)
+    if fields[0] != "sri" and EQUAL_RE.search(text) and guarded["min_value"] is not None:
+        if guarded["min_value"] == guarded["max_value"]:  # "SRI 5" bounds the SRI only
+            guarded |= {"min_value": None, "max_value": None}
+    return {**query, "fields": fields, **guarded}
 
 
 # GOAL:   take bounds, order and top-1 from the question's own words.
-# HOW:    "2 or less" → max 2; "6 or 7" / "3 or more" → min; ranking words set the
+# HOW:    "2 or less" → max 2; "6 or 7" / "3 or more" → min; "SRI 5" with no bound →
+#         min = max = 5 (held-out Q114 listed every fund); ranking words set the
 #         order (else the model's); top-1 only for a superlative that is not a
 #         table, list or comparison request.
 # RESULT: the overriding query keys.
 def guards(text: str, query: dict[str, object]) -> dict[str, object]:
     high, low = MAX_RE.search(text), MIN_RE.search(text)
+    equal = None if (high or low) else EQUAL_RE.search(text)
     order = query.get("order") if query.get("order") in ("asc", "desc") else "none"
     if DESC_RE.search(text):
         order = "desc"
     elif ASC_RE.search(text):
         order = "asc"
     top = 1 if order != "none" and not TABLE_RE.search(text) and not (high or low) else None
+    if equal:
+        value = float(equal.group(1))
+        return {"max_value": value, "min_value": value, "order": order, "top": None}
     return {
         "max_value": float(high.group(1).replace(",", ".")) if high else None,
         "min_value": float(low.group(1).replace(",", ".")) if low else None,

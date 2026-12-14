@@ -1,0 +1,96 @@
+# Eval for fund-doc-assistant (P1-M5).
+# PLAN: the full evaluation needs the KIDs (never committed) and local models (Ollama),
+# so it runs as its own workflow, not on every push:
+#   - weekly (Monday 03:00 UTC) on the dev set, to catch drift (new KIDs, model updates);
+#   - on demand (Actions → Eval → Run workflow), choosing the set and the chat model.
+# Steps: fetch KIDs → chunks → Ollama + models (cached) → computed-comparison gold check
+# → retrieval eval (BM25 and dense) → answer eval → metrics in the job summary and as a
+# JSON artifact. Only metrics leave the runner: no KID text, no answers.
+# Cost: a CPU runner answers a question in roughly 30–90 s, so the dev set takes about an
+# hour of Actions minutes.
+
+name: Eval
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      sets:
+        description: "Question sets to run"
+        type: choice
+        options: [dev, heldout, both]
+        default: dev
+      model:
+        description: "Ollama chat model"
+        default: "qwen2.5:7b"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      OLLAMA_MODEL: ${{ inputs.model || 'qwen2.5:7b' }}
+      FDA_EMBED_MODEL: bge-m3
+      FDA_LLM_TIMEOUT: "600"
+      SETS: ${{ inputs.sets || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install
+        run: pip install -e .
+
+      # GOAL: the corpus, fetched fresh from the public sources (as a user would).
+      # HOW:  fetch.py logs failures and goes on; the evals skip funds without a KID.
+      - name: Fetch KIDs and build chunks
+        run: |
+          python scripts/fetch.py || echo "some KIDs could not be fetched"
+          python scripts/build_chunks.py
+          echo "KIDs fetched: $(ls data/pages | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+
+      # GOAL: don't download ~5 GB of model weights every week. HOW: cache ~/.ollama.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.ollama/models
+          key: ollama-${{ env.OLLAMA_MODEL }}-${{ env.FDA_EMBED_MODEL }}
+
+      # GOAL: a local Ollama server owned by the runner user (so the cache path applies).
+      - name: Start Ollama and pull models
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          nohup ollama serve > ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:11434/api/tags && break; sleep 2; done
+          ollama pull "$OLLAMA_MODEL"
+          ollama pull "$FDA_EMBED_MODEL"
+
+      - name: Computed comparisons (gold)
+        run: |
+          mkdir -p results
+          python scripts/eval_compare.py --json results/compare.json
+
+      - name: Retrieval
+        run: python scripts/eval_retrieval.py --retrievers bm25,dense --model "$FDA_EMBED_MODEL" --json results/retrieval.json
+
+      - name: Answers (dev)
+        if: env.SETS == 'dev' || env.SETS == 'both'
+        run: python scripts/eval_answers.py --json results/answers_dev.json
+
+      - name: Answers (held-out)
+        if: env.SETS == 'heldout' || env.SETS == 'both'
+        run: python scripts/eval_answers.py --set heldout --json results/answers_heldout.json
+
+      - name: Summary
+        if: always()
+        run: python scripts/eval_summary.py results >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-metrics
+          path: results/*.json

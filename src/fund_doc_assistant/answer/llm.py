@@ -22,6 +22,8 @@ OLLAMA_CHAT_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434") + "/api
 # A chat function takes (system prompt, user message, JSON schema) and returns the
 # parsed JSON object. Tests pass a fake one; the app uses ollama_chat().
 NUM_PREDICT = 1000
+# Seconds per model call; CI runners are slower than a laptop (FDA_LLM_TIMEOUT=600).
+TIMEOUT = int(os.environ.get("FDA_LLM_TIMEOUT", "240"))
 RETRY_NOTE = (
     "\n\nYour previous reply was not valid JSON. Reply again with valid JSON only, "
     "short, and in the language the instructions ask for."
@@ -32,7 +34,8 @@ ChatFn = Callable[[str, str, dict[str, object]], dict[str, object]]
 
 # GOAL:   one structured call to the local model.
 # HOW:    POST /api/chat with stream=false, format=<schema>, temperature 0, a reply
-#         length cap and a 4-minute timeout; parse the message content as JSON.
+#         length cap and a timeout (FDA_LLM_TIMEOUT, default 240 s); parse the
+#         message content as JSON.
 #         If the JSON is broken (cut off at the cap, or the model drifted into
 #         another language and never closed the string), retry once with a note
 #         asking for a short reply in the requested language.
@@ -62,7 +65,7 @@ def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> 
             url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
         )
         try:
-            with urllib.request.urlopen(request, timeout=240) as response:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 content = json.loads(response.read())["message"]["content"]
         except urllib.error.HTTPError as error:
             if error.code == 404:
