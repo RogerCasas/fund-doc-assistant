@@ -12,6 +12,7 @@ PLAN
      instead of letting the model guess (the "not in the documents" eval questions).
 """
 
+import re
 from dataclasses import dataclass
 
 from fund_doc_assistant.answer.llm import ChatFn
@@ -36,7 +37,12 @@ the answer. Figures written in brackets inside a passage (e.g. "clase de riesgo 
 "answer" empty.
 - Inform, never advise: do not say whether a fund is good, suitable or worth \
 buying. Do not predict returns; performance scenarios are not forecasts.
-- Be brief: one to four sentences. For comparisons, give each fund's figure."""
+- Be brief: one to four sentences. For comparisons, give each fund's figure.
+- "answer" is the full reply in sentences, never just a fund or document name.
+
+Example output:
+{{"found": true, "answer": "El fons té un indicador de risc de 4 sobre 7 (risc mitjà).", \
+"sources": [2]}}"""
 
 SCHEMA: dict[str, object] = {
     "type": "object",
@@ -78,6 +84,22 @@ def build_context(
     return "\n\n".join(parts), labels
 
 
+# GOAL:   keep passage labels out of the answer text without losing KID figures.
+# HOW:    "[3]" right before punctuation or the end, whose number is a cited passage,
+#         is a label → removed (the citations list shows sources). Any other "[n]" is
+#         a figure the KID prints in brackets ("clase de riesgo [4]") → kept as "n".
+# RESULT: "Es de 2 años [3]." → "Es de 2 años."; "riesgo [4] en" → "riesgo 4 en".
+def clean_markers(text: str, sources: object) -> str:
+    cited = {n for n in sources if isinstance(n, int)} if isinstance(sources, list) else set()
+
+    def label(match: re.Match[str]) -> str:
+        numbers = [int(n) for n in re.findall(r"\d+", match.group(0))]
+        return "" if all(n in cited for n in numbers) else match.group(0)
+
+    text = re.sub(r"\s*(?:\[\d+\])+(?=\s*[.,;:]|\s*$)", label, text)
+    return re.sub(r"\[(\d+)\]", r"\1", text).strip()
+
+
 # GOAL:   answer one question from retrieved chunks.
 # HOW:    one structured LLM call; map passage numbers to (document, page), dedupe,
 #         drop unknown numbers; empty or not-found answers become the fixed text.
@@ -90,7 +112,7 @@ def answer_question(
     context, labels = build_context(hits, fund_names)
     system = SYSTEM.format(language=LANG_NAME[language])
     result = chat(system, f"Question: {question}\n\nPassages:\n\n{context}", SCHEMA)
-    text = str(result.get("answer", "")).strip()
+    text = clean_markers(str(result.get("answer", "")), result.get("sources"))
     if not result.get("found") or not text:
         return Answer(NOT_FOUND[language], [], False)
     citations: list[tuple[str, int]] = []

@@ -157,3 +157,16 @@ def test_pipeline_adds_next_chunk_on_same_page():
     ids = [c["chunk_id"] for c in result.retrieved]
     assert ids[:2] == ["F01-p2-1", "F01-p2-2"]
     assert ids.count("F01-p2-2") == 1
+
+
+# GOAL:   passage labels leave the text, bracketed KID figures stay as numbers.
+# RESULT: trailing cited labels removed; "[4]" mid-sentence becomes "4".
+def test_clean_markers():
+    from fund_doc_assistant.answer.generate import clean_markers
+
+    assert clean_markers("Es de 2 años [3]. Sin comisión [1][2].", [1, 2, 3]) == (
+        "Es de 2 años. Sin comisión."
+    )
+    assert clean_markers("Clase de riesgo [4] en una escala de 7 [2].", [2]) == (
+        "Clase de riesgo 4 en una escala de 7."
+    )

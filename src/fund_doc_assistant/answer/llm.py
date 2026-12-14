@@ -25,7 +25,8 @@ ChatFn = Callable[[str, str, dict[str, object]], dict[str, object]]
 
 
 # GOAL:   one structured call to the local model.
-# HOW:    POST /api/chat with stream=false, format=<schema>, temperature 0; parse the
+# HOW:    POST /api/chat with stream=false, format=<schema>, temperature 0, a reply
+#         length cap and a 4-minute timeout; parse the
 #         message content as JSON.
 # RESULT: a dict matching the schema, or a RuntimeError that says how to fix the setup.
 def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> ChatFn:
@@ -38,13 +39,15 @@ def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> 
             ],
             "stream": False,
             "format": schema,
-            "options": {"temperature": 0},
+            # num_predict caps the reply: constrained JSON output can occasionally loop
+            # (repeating whitespace) until the timeout; 600 tokens is plenty here.
+            "options": {"temperature": 0, "num_predict": 600},
         }
         request = urllib.request.Request(
             url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
         )
         try:
-            with urllib.request.urlopen(request, timeout=600) as response:
+            with urllib.request.urlopen(request, timeout=240) as response:
                 content = json.loads(response.read())["message"]["content"]
         except urllib.error.HTTPError as error:
             if error.code == 404:
@@ -56,7 +59,7 @@ def ollama_chat(model: str = DEFAULT_CHAT_MODEL, url: str = OLLAMA_CHAT_URL) -> 
             raise RuntimeError(f"Ollama chat failed ({error}). Is Ollama running?") from error
         try:
             return json.loads(content)
-        except json.JSONDecodeError as error:
+        except json.JSONDecodeError as error:  # e.g. cut off by num_predict
             raise RuntimeError(f"Model returned invalid JSON: {content[:200]!r}") from error
 
     return chat
