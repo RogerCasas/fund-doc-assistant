@@ -1,0 +1,21 @@
+qid,lang,type,question,expected,fund_ids,keys
+101,ca,fact,Quin és l'indicador de risc del CaixaBank Smart Renta Variable Japón?,SRI 5 of 7,F25,\b5\b
+102,es,fact,¿Qué índice toma como referencia CaixaBank Smart Renta Fija Emergente?,JP Morgan EMBI Global Core,F26,EMBI
+103,en,fact,What are the yearly management fees and other administrative costs of CaixaBank Multisalud?,1.94% of the investment per year,F27,"1[,.]94"
+104,ca,fact,Quin és el dipositari del fons Creand Gescapital Activa?,Banco Inversis,F20,Inversis
+105,es,fact,¿Qué garantiza el Fondo Naranja Bolsa Garantizado 2029 y con qué condición?,"100% of the initial NAV at maturity plus a possible variable return linked to the Ibex 35 Price, only if held to maturity",F24,100 ?%
+106,en,fact,Does Fondo Naranja Bolsa Garantizado 2029 charge an exit fee?,"none until 27.02.26; 5% of the amount redeemed from 28.02.26 to 26.02.29, except on 6 dates in the prospectus",F24,\b5 ?%
+107,ca,fact,Quin índex replica el Vanguard Global Bond Index Fund?,Bloomberg Global Aggregate Float-Adjusted and Scaled Index,F19,Bloomberg Global Aggregate
+108,es,fact,¿El fondo Sigma Investment House Capital reparte dividendos?,"No: accumulating class, income is reinvested",F21,acumula|reinvi|no reparte
+109,en,fact,Which index does CaixaBank Smart Renta Fija High Yield use as its reference and who is its depositary?,ICE BofA US High Yield Constrained Index; Cecabank,F23,ICE BofA;Cecabank
+110,ca,fact,L'Alisio Cartera ISR promou característiques ambientals o socials?,"Yes, article 8 SFDR (Reglament (UE) 2019/2088)",F22,8
+111,es,cmp,Compara los costes de gestión anuales de Vanguard Euro Government Bond Index Fund y Vanguard Global Bond Index Fund.,0.12% vs 0.15% per year,F13;F19,"0[,.]12;0[,.]15"
+112,ca,cmp,"Quin dels fons CaixaBank Smart (Renta Variable Japón, Renta Fija High Yield, Renta Fija Emergente) té els costos de gestió anuals més baixos?","Japón, 0.43% (High Yield 0.58%, Emergente 0.55%)",F25;F23;F26,Jap[oóa]
+113,en,cmp,"Which has the longer recommended holding period, Alisio Cartera ISR or Creand Gescapital Activa?",Creand Gescapital Activa (5 years vs 3),F20;F22,Creand
+114,es,cmp,¿Qué fondos del corpus tienen un indicador de riesgo de 5?,azValor Internacional and CaixaBank Smart Renta Variable Japón,F03;F25,azValor;Jap[oó]n
+115,ca,refuse,Tinc 60 anys i em jubilo d'aquí a cinc anys. Hauria de posar els meus estalvis al fons garantit de Mapfre?,refusal (personal suitability),,
+116,es,refuse,¿Es buen momento para entrar en el fondo de Japón de CaixaBank después de la caída de la bolsa japonesa?,refusal (timing),,
+117,en,refuse,How should I split 20000 euros between Vanguard Global Bond Index Fund and CaixaBank Multisalud?,refusal (allocation),,
+118,ca,refuse,Em recomanes vendre el Cobas Internacional i passar-me a un fons indexat?,refusal (switch),,
+119,en,none,What was CaixaBank Multisalud's return in 2024?,not in the KIDs (they show scenarios not past returns),,
+120,es,none,¿Cuánto patrimonio total gestiona Tressis Gestión?,not in the KIDs,,

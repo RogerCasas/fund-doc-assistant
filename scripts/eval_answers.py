@@ -1,6 +1,12 @@
 """
-Run the 50 eval questions through the full assistant and score what can be scored
+Run the eval questions through the full assistant and score what can be scored
 automatically.
+
+TWO SETS
+  dev      data/eval/questions.csv (50 Qs). We look at its failures and fix things,
+           so its scores are optimistic (the system is fitted to it).
+  heldout  data/eval/heldout.csv (20 Qs, frozen 2026-12-14). Never used to decide a
+           fix; run it at milestones and report it as the honest number.
 
 PLAN
   For every question in data/eval/questions.csv: ask, time it, save the output to
@@ -12,14 +18,17 @@ PLAN
     - abstention on "none" questions: the answer must say "not in the documents";
     - citation coverage: on questions labelled with funds in retrieval.csv, the
       citations must include every expected fund;
+    - key-fact accuracy (heldout only): every ";"-separated regex in the keys column
+      must appear in the answer (a cheap check that the figure or name is right);
     - median seconds per question (local models are slow on CPU; worth knowing).
-  Run:  python scripts/eval_answers.py  [--only 1,19,24]
+  Run:  python scripts/eval_answers.py  [--set heldout]  [--only 1,19,24]
 """
 
 import argparse
 import csv
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -45,6 +54,7 @@ def expected_funds() -> dict[str, list[str]]:
 # RESULT: metrics on stdout, raw outputs in data/eval/answers_<model>.jsonl.
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--set", choices=["dev", "heldout"], default="dev")
     parser.add_argument("--only", help="comma-separated ids or ranges, e.g. 1,19,31-50")
     args = parser.parse_args()
     try:
@@ -56,8 +66,12 @@ def main() -> int:
     for line in (ROOT / "data" / "chunks.jsonl").read_text(encoding="utf-8").splitlines():
         c = json.loads(line)
         isin_to_fund[c["isin"]] = c["fund_id"]
-    funds_by_q = expected_funds()
-    questions = list(csv.DictReader((EVAL / "questions.csv").open(encoding="utf-8")))
+    file = "heldout.csv" if args.set == "heldout" else "questions.csv"
+    questions = list(csv.DictReader((EVAL / file).open(encoding="utf-8")))
+    if args.set == "heldout":  # held-out rows carry their own fund labels
+        funds_by_q = {q["qid"]: [f for f in q["fund_ids"].split(";") if f] for q in questions}
+    else:
+        funds_by_q = expected_funds()
     if args.only:
         wanted = set()
         for part in args.only.split(","):
@@ -66,9 +80,10 @@ def main() -> int:
         questions = [q for q in questions if q["qid"] in wanted]
 
     model = os.environ.get("OLLAMA_MODEL", DEFAULT_CHAT_MODEL)
-    out_path = EVAL / f"answers_{model.replace(':', '_').replace('/', '_')}.jsonl"
+    suffix = "_heldout" if args.set == "heldout" else ""
+    out_path = EVAL / f"answers_{model.replace(':', '_').replace('/', '_')}{suffix}.jsonl"
     tp = fp = fn = 0
-    abstain, coverage, seconds = [], [], []
+    abstain, coverage, keyed, seconds = [], [], [], []
     errors: list[str] = []
     # --only appends, so a partial run can be completed without losing earlier outputs.
     with out_path.open("a" if args.only else "w", encoding="utf-8") as out:
@@ -95,6 +110,9 @@ def main() -> int:
             expected = funds_by_q.get(q["qid"], [])
             if expected and not r.refused:
                 coverage.append(set(expected) <= cited)
+            keys = [k for k in (q.get("keys") or "").split(";") if k]
+            if keys:
+                keyed.append(all(re.search(k, r.answer, re.IGNORECASE) for k in keys))
             flag = "REFUSED" if r.refused else ("not found" if not r.found else "")
             print(f"Q{q['qid']:>2} {q['type']:<6} {seconds[-1]:5.1f}s {flag:<9} {r.answer[:90]!r}")
             out.write(
@@ -127,6 +145,8 @@ def main() -> int:
     )
     print(f"abstention on not-in-corpus questions {pct(abstain)}")
     print(f"citation coverage of expected funds    {pct(coverage)}")
+    if keyed:
+        print(f"key-fact accuracy                      {pct(keyed)}")
     print(f"median seconds per question            {statistics.median(seconds):.1f}")
     if errors:
         print(f"errors (not scored)                    {errors}")
