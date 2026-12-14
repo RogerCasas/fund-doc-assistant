@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from fund_doc_assistant.answer.compare import parse_query, run_query
+from fund_doc_assistant.answer.compare import NO_KID, parse_query, run_query
 from fund_doc_assistant.answer.fields import (
     KeyFigures,
     figures_hit,
@@ -72,6 +72,8 @@ class Assistant:
     ) -> None:
         self.retriever, self.fund_names, self.chat = retriever, fund_names, chat
         self.figures = figures or {}
+        # Funds whose KID is in the corpus (the manifest also lists funds still missing).
+        self.with_kid = {str(c["fund_id"]) for c in retriever.chunks}
         # Position of every chunk, to find the one that follows a hit (same page).
         self._index = {str(c["chunk_id"]): i for i, c in enumerate(retriever.chunks)}
 
@@ -127,7 +129,8 @@ class Assistant:
         return out
 
     # GOAL:   answer one question end to end.
-    # HOW:    1) advice → fixed refusal; past return → fixed not-found (no retrieval);
+    # HOW:    1) advice → fixed refusal; past return or only funds with no KID →
+    #         fixed not-found (no retrieval);
     #         2) comparison the table can answer → computed in code (answer.compare);
     #         3) retrieve 5 chunks per named fund (8 when none is named; 3 for other
     #         comparisons, where corpus-wide retrieval mostly adds noise), plus the
@@ -143,16 +146,22 @@ class Assistant:
         if PAST_RETURN_RE.search(normalise(question)):
             return Result(NOT_FOUND[language], [], False, False, [])
         named = find_funds(question, self.fund_names)
+        # Every named fund lacks a KID: say so, instead of letting retrieval fall back
+        # to a look-alike fund (held-out2 Q217/Q219 gave Vanguard's figures for
+        # Fidelity S&P 500 and Amundi EM; dev Q10).
+        if named and not any(f in self.with_kid for f in named):
+            lines = [NO_KID[language].format(name=self.fund_names.get(f, f)) for f in named]
+            return Result(" ".join(lines), [], False, False, [])
         compare = bool(self.figures) and is_comparison(question, named)
         if compare and (query := parse_query(question, self.chat)):
-            chosen = select_funds(question, named, self.figures)
+            chosen = select_funds(question, named, self.figures, self.fund_names)
             missing = [f for f in named if f not in self.figures]
             table = run_query(query, chosen, missing, self.figures, self.fund_names, language)
             return Result(table.text, table.citations, False, True, [])
         k = 5 if named else (3 if compare else 8)
         hits = self.with_neighbours(search(self.retriever, question, self.fund_names, k_per_fund=k))
         if compare:
-            funds = select_funds(question, named, self.figures)
+            funds = select_funds(question, named, self.figures, self.fund_names)
         else:
             # Single-fund questions also get the checked key figures of the funds in
             # play (named or retrieved, at most 4): the income policy or a fee can sit

@@ -20,7 +20,7 @@ Inspired by public announcements of AI fund assistants for private bankers. Not 
 
 ## Results
 How the evaluation runs:
-- **On every push** (CI, no model, no KIDs): lint, unit tests and a gold check of the computed comparisons (`scripts/eval_compare.py`, 14 questions).
+- **On every push** (CI, no model, no KIDs): lint, unit tests and a gold check of the computed comparisons (`scripts/eval_compare.py`, 17 questions).
 - **Weekly and on demand** (GitHub Actions → *Eval*): fetches the KIDs from their public sources, starts Ollama on the runner, and runs the retrieval and answer evals. The metrics appear on the run page and as a JSON artifact; no KID text or answer leaves the runner.
 - **Locally**: the same scripts, faster on a laptop (see *Run it locally*).
 
@@ -46,10 +46,11 @@ Answer check (M4, qwen2.5:7b via Ollama on a laptop CPU). Two question sets: **d
 | held-out | baseline (before computed comparisons) | 1.00 / 1.00 | 0.50 (n=2) | 0.86 | 0.79 | 18 |
 | held-out | **end of M4** | **1.00 / 1.00** | **0.50** (n=2) | **1.00** | **0.93** (13/14, graded by hand) | 17 |
 | dev | first CI run (GitHub runner, CPU) | 1.00 / 1.00 | 0.83 | 0.95 | – | 132 |
+| held-out 2 | **end of M5** (fresh set, first run) | **1.00 / 1.00** | **0.33** (n=3) | **0.93** | **0.79** (11/14, graded by hand) | 17 |
 
 The first CI run ([Eval workflow](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/eval.yml), 2026-12-14) fetched 24 of 27 KIDs, got the 14 computed comparisons right and matched the laptop on retrieval (dense + routing: fund recall 1.00, section hit 0.95 / 1.00). Answers match except one not-in-the-documents question that was answered anyway; the same model on a different CPU and Ollama build does not give byte-identical output even at temperature 0. The GitHub runner has no GPU, so the dev set takes about 80 minutes (132 s per question), which is why the answer eval runs weekly and not on every push.
 
-The held-out misses: asked for funds with SRI *equal to* 5, it listed every fund with its SRI instead of filtering (the query only supports "or less" / "or more" bounds), and a 2024 return (not in a KID) was answered with a performance scenario. The automatic key-fact check passed the first one because the right names were in the long list; a reminder that cheap metrics need a human look. Both gaps are general and go to the next milestone, which also needs fresh held-out questions, since these 20 have now been looked at. That fresh set is `data/eval/heldout2.csv` (20 new questions, frozen before any run, including funds with no KID in the corpus and a long Catalan answer); its first run is the honest number for M5.
+The held-out misses: asked for funds with SRI *equal to* 5, it listed every fund with its SRI instead of filtering (the query only supports "or less" / "or more" bounds), and a 2024 return (not in a KID) was answered with a performance scenario. The automatic key-fact check passed the first one because the right names were in the long list; a reminder that cheap metrics need a human look. Both gaps are general and go to the next milestone, which also needs fresh held-out questions, since these 20 have now been looked at. That fresh set is `data/eval/heldout2.csv` (20 new questions, frozen before any run, including funds with no KID in the corpus and a long Catalan answer); its first run is the honest number for M5. Graded by hand: all 10 single-fund facts right; the misses were questions about funds with no KID in the corpus answered with a look-alike fund's figures (Fidelity S&P 500 → Vanguard U.S. 500), a success fee (*comissió d'èxit*) read as an exit fee once accents were stripped, no filter for a fund family ("Vanguard funds"), and an "explain…" question sent to the comparison table. All four are fixed in general form (the next set of fresh questions will show whether the fixes hold).
 
 What made the difference: comparisons ("which bond funds have SRI 2 or less?") are **computed in code**. The model only turns the question into a small query, and Python filters and sorts a table of figures checked by hand against each KID, so the numbers never pass through the model. Known gaps: performance-scenario tables come out of the PDFs with scrambled columns, so scenario figures can be wrong. Answers in Catalan sometimes slip into Spanish.
 

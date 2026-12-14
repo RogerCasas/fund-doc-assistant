@@ -443,3 +443,50 @@ def test_eval_compare_gold():
     script = Path(__file__).resolve().parents[1] / "scripts" / "eval_compare.py"
     run = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
     assert run.returncode == 0, run.stdout
+
+
+# GOAL:   the held-out2 gaps stay fixed with no model: a fund with no KID is never
+#         answered from a look-alike; "comissió d'èxit" is the performance fee and
+#         "which funds charge it" keeps only funds that do; a fund family narrows a
+#         corpus-wide question; "explain…" is not routed to the table.
+# RESULT: fixed no-KID answer with only the guard call; the right fields and filters.
+def test_heldout2_gaps():
+    from pathlib import Path
+
+    from fund_doc_assistant.answer.compare import parse_query, run_query
+    from fund_doc_assistant.answer.fields import is_comparison, load_key_figures, select_funds
+    from fund_doc_assistant.ingest.manifest import load_manifest
+
+    calls = []
+
+    def chat(system, user, schema):
+        calls.append(schema)
+        return {"advice": False, "reason": "facts"}
+
+    names = {**NAMES, "F09": "Gamma S&P 500 Fund"}  # in the manifest, no KID
+    assistant = Assistant(BM25Index(CHUNKS, fund_names=names), names, chat)
+    result = assistant.ask("What are the ongoing costs of Gamma S&P 500 Fund?", "en")
+    assert result.answer == "Gamma S&P 500 Fund: no key information document in the corpus."
+    assert not result.found and len(calls) == 1
+
+    def model(system, user, schema):  # the model picks the wrong column
+        return {"fields": ["exit_fee"], "min_value": None, "max_value": None, "no_fee": False}
+
+    q = parse_query("Quins fons del corpus cobren comissió d'èxit?", model)
+    assert q["fields"] == ["performance_fee"] and q["has_fee"] is True
+    fig = _figures()
+    fig["F02"] = fig["F02"].__class__(**{**fig["F02"].__dict__, "performance_fee": "9%"})
+    table = run_query(q, list(fig), [], fig, NAMES3, "ca")
+    assert table.text.splitlines()[1:] == ["- Alpha Internacional FI: comissió d'èxit: 9%"]
+
+    data = Path(__file__).resolve().parents[1] / "data"
+    funds = load_manifest(data / "manifest.csv")
+    figures = load_key_figures(data / "kid_fields.csv", funds)
+    family = select_funds(
+        "¿Cuál de los fondos Vanguard tiene los costes más bajos?",
+        [],
+        figures,
+        {f.fund_id: f.fund for f in funds},
+    )
+    assert family and all(f in {"F12", "F13", "F15", "F17", "F19"} for f in family)
+    assert not is_comparison("Explica què són els costos corrents dels fons del corpus.", [])

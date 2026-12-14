@@ -21,7 +21,7 @@ from pathlib import Path
 
 from fund_doc_assistant.ingest.manifest import Fund
 from fund_doc_assistant.retrieve.bm25 import Hit
-from fund_doc_assistant.retrieve.router import normalise
+from fund_doc_assistant.retrieve.router import GENERIC, WORD_RE, normalise
 
 # Words that mark a comparison or a corpus-wide question (CA / ES / EN, accents removed).
 COMPARISON_RE = re.compile(
@@ -30,6 +30,13 @@ COMPARISON_RE = re.compile(
     r"quins fons|que fondos|which funds|"
     r"mes (baix|alt|barat|car)\w*|mas (baj|alt|barat|car)\w*|"
     r"lowest|highest|cheapest|most expensive|longer|shorter|higher|lower)\b"
+)
+
+# "Explain what X is" asks for a definition, not a table, even if it mentions "the
+# corpus" (held-out2 Q220 got a fee table instead of an explanation).
+EXPLAIN_RE = re.compile(
+    r"\b(explica\w*|explain\w*|que vol dir|que significa|what does .* mean|define\w*|"
+    r"defineix)\b"
 )
 
 # Category filters: question words → words in the manifest's category column.
@@ -95,14 +102,24 @@ def load_key_figures(path: Path, funds: list[Fund]) -> dict[str, KeyFigures]:
 # HOW:    two or more named funds, or a comparison / corpus-wide word.
 # RESULT: True → add the key-figures passages.
 def is_comparison(question: str, named: list[str]) -> bool:
-    return len(named) >= 2 or bool(COMPARISON_RE.search(normalise(question)))
+    text = normalise(question)
+    if len(named) < 2 and EXPLAIN_RE.search(text):
+        return False
+    return len(named) >= 2 or bool(COMPARISON_RE.search(text))
 
 
 # GOAL:   pick the funds a comparison is about.
 # HOW:    the named funds if there are two or more; otherwise every fund, narrowed by
-#         a category word in the question ("renda fixa" → bond and money-market funds).
+#         a category word in the question ("renda fixa" → bond and money-market funds)
+#         and by a fund family: a first name word shared by two or more funds
+#         ("Vanguard", "CaixaBank") keeps only that family (held-out2 Q211).
 # RESULT: fund ids in manifest order.
-def select_funds(question: str, named: list[str], figures: dict[str, KeyFigures]) -> list[str]:
+def select_funds(
+    question: str,
+    named: list[str],
+    figures: dict[str, KeyFigures],
+    fund_names: dict[str, str] | None = None,
+) -> list[str]:
     if len(named) >= 2:
         return [f for f in named if f in figures]
     text = normalise(question)
@@ -110,6 +127,15 @@ def select_funds(question: str, named: list[str], figures: dict[str, KeyFigures]
     for asked, category in CATEGORY_FILTERS:
         if re.search(asked, text):
             chosen = [f for f in chosen if re.search(category, figures[f].category, re.I)]
+    first = {}
+    for f, n in (fund_names or {}).items():
+        words = [w for w in WORD_RE.findall(normalise(n)) if w not in GENERIC]
+        if words:
+            first[f] = words[0]
+    families = {w for w in first.values() if list(first.values()).count(w) >= 2}
+    asked = [w for w in families if re.search(rf"\b{re.escape(w)}\b", text)]
+    if asked and not named:
+        chosen = [f for f in chosen if first.get(f) in asked]
     return chosen or list(figures)
 
 

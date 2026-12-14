@@ -36,8 +36,8 @@ FIELD_WORDS = {
     "rhp_years": r"periode|periodo|period|manteniment|mantenimiento|holding",
     "ongoing_costs_pct": r"cost|despes|gasto|ongoing|comissio de gestio|management fee",
     "entry_fee": r"entrada|entry|subscripcio|suscripcion",
-    "exit_fee": r"sortida|salida|exit|reemborsament|reembolso",
-    "performance_fee": r"exit\b.*comissio|exito|resultados|rendimiento|performance",
+    "exit_fee": r"sortida|salida|(?<!d')(?<!d’)(?<!d )\bexit\b|reemborsament|reembolso",
+    "performance_fee": r"d'exit|d’exit|d exit|exito|success|resultados|rendimiento|performance",
     "distribution": r"dividend|repart|reinvert|reinvest|acumul|accumul|distribu",
 }
 # Bounds, order and "only the top one" are read from the words, not trusted to the
@@ -57,6 +57,11 @@ EQUAL_RE = re.compile(
     r"\b(?:sri|risc|riesgo|risk)\b\D{0,20}?\b([1-7])\b(?!\s*(?:/|de|of|sobre)\s*7)"
 )
 TABLE_RE = re.compile(r"taula|tabla|table|compar|rank|ordena|list|llista|lista")
+# "Which funds charge a success fee?": keep funds whose fee is not "none" (held-out2
+# Q213 listed every fund). A negation ("don't charge", "no cobren") is the opposite
+# case, already handled by the model's no_fee flag.
+CHARGES_RE = re.compile(r"\b(cobren|cobra|cobran|charge|charges|tenen|tienen|have)\b")
+NEGATION_RE = re.compile(r"\b(no|not|don't|doesn't|ni|sin|sense|without)\b")
 
 PARSE_SYSTEM = """You turn a question about investment funds into a query over a \
 table of key figures. Columns:
@@ -158,9 +163,16 @@ def parse_query(question: str, chat: ChatFn) -> dict[str, object] | None:
         for f in dict.fromkeys(query.get("fields", []) or [])  # type: ignore[arg-type]
         if f in FIELDS and re.search(FIELD_WORDS[f], text)
     ]
+    if not fields and query.get("fields"):
+        # The model wanted a table but picked the wrong column ("comissió d'èxit" read
+        # as an exit fee); when the question's words name exactly one column, use it.
+        named = [f for f in FIELDS if re.search(FIELD_WORDS[f], text)]
+        fields = named if len(named) == 1 else []
     if not fields:
         return None
     guarded = guards(text, query)
+    if any(f.endswith("_fee") for f in fields) and CHARGES_RE.search(text):
+        guarded["has_fee"] = not NEGATION_RE.search(text)
     if fields[0] != "sri" and EQUAL_RE.search(text) and guarded["min_value"] is not None:
         if guarded["min_value"] == guarded["max_value"]:  # "SRI 5" bounds the SRI only
             guarded |= {"min_value": None, "max_value": None}
@@ -227,7 +239,9 @@ def run_query(
                     if (v := _number(getattr(r, first))) is not None and keep(v, bound)
                 ]
     fee_fields = [f for f in fields if f.endswith("_fee")]
-    if query.get("no_fee") and fee_fields:
+    if query.get("has_fee") is True and fee_fields:
+        rows = [r for r in rows if any(getattr(r, f) != "none" for f in fee_fields)]
+    elif (query.get("no_fee") or query.get("has_fee") is False) and fee_fields:
         rows = [r for r in rows if all(getattr(r, f) == "none" for f in fee_fields)]
     numeric = [f for f in fields if f in NUMERIC]
     order = query.get("order")
