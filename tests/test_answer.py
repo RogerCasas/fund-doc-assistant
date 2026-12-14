@@ -164,9 +164,41 @@ def test_pipeline_adds_next_chunk_on_same_page():
 def test_clean_markers():
     from fund_doc_assistant.answer.generate import clean_markers
 
-    assert clean_markers("Es de 2 años [3]. Sin comisión [1][2].", [1, 2, 3]) == (
+    assert clean_markers("Es de 2 años [3]. Sin comisión [1][2].", 8) == (
         "Es de 2 años. Sin comisión."
     )
-    assert clean_markers("Clase de riesgo [4] en una escala de 7 [2].", [2]) == (
+    assert clean_markers("Clase de riesgo [4] en una escala de 7 [2].", 8) == (
         "Clase de riesgo 4 en una escala de 7."
     )
+    # Q26: a passage label after a sentence must not become an SRI figure.
+    assert clean_markers("Té una classe de risc 4 [6].", 8) == "Té una classe de risc 4."
+
+
+# GOAL:   an answer that only names a passage is caught; a real fact is not.
+# RESULT: label-only → True; a sentence with a figure → False.
+def test_is_label_only():
+    from fund_doc_assistant.answer.generate import is_label_only
+
+    labels = {1: ("Alpha Renta FI (ES0000000001)", 2)}
+    assert is_label_only("Alpha Renta FI (ES0000000001), page 2", labels)
+    assert not is_label_only("El periodo de mantenimiento recomendado es de 5 años.", labels)
+
+
+# GOAL:   a label-only answer triggers one retry with a hint; the retry's fact is used.
+# RESULT: two chat calls; the final answer is the retried text.
+def test_label_only_answer_is_retried():
+    replies = iter(
+        [
+            {"found": True, "answer": "Alpha Renta FI (ES0000000001), page 2", "sources": [1]},
+            {"found": True, "answer": "El indicador de riesgo es 2.", "sources": [1]},
+        ]
+    )
+    calls = []
+
+    def chat(system, user, schema):
+        calls.append(user)
+        return next(replies)
+
+    a = answer_question("¿SRI?", "es", hits(), NAMES, chat)
+    assert len(calls) == 2 and "only named a document" in calls[1]
+    assert a.found and a.text == "El indicador de riesgo es 2."

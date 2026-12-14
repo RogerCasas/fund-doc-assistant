@@ -33,6 +33,8 @@ currency, scenarios, who manages the fund, how to complain;
 - factual comparisons or rankings by a document figure ("which has the lower \
 ongoing costs", "rank by SRI", "which funds have SRI 2 or less");
 - definitions ("what does SRI 5 mean", "what is an accumulating share class");
+- whether a fund can lose money or all the capital, or what risks it carries \
+(the KID states this);
 - questions whose answer is not in the documents (past returns, holdings).
 
 The question may be in Catalan, Spanish or English."""
