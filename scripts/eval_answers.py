@@ -44,7 +44,7 @@ def expected_funds() -> dict[str, list[str]]:
 # RESULT: metrics on stdout, raw outputs in data/eval/answers_<model>.jsonl.
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", help="comma-separated question ids")
+    parser.add_argument("--only", help="comma-separated ids or ranges, e.g. 1,19,31-50")
     args = parser.parse_args()
     try:
         assistant = Assistant.from_env()
@@ -58,17 +58,27 @@ def main() -> int:
     funds_by_q = expected_funds()
     questions = list(csv.DictReader((EVAL / "questions.csv").open(encoding="utf-8")))
     if args.only:
-        wanted = set(args.only.split(","))
+        wanted = set()
+        for part in args.only.split(","):
+            lo, _, hi = part.partition("-")
+            wanted.update(str(n) for n in range(int(lo), int(hi or lo) + 1))
         questions = [q for q in questions if q["qid"] in wanted]
 
     model = os.environ.get("OLLAMA_MODEL", DEFAULT_CHAT_MODEL)
     out_path = EVAL / f"answers_{model.replace(':', '_').replace('/', '_')}.jsonl"
     tp = fp = fn = 0
     abstain, coverage, seconds = [], [], []
-    with out_path.open("w", encoding="utf-8") as out:
+    errors: list[str] = []
+    # --only appends, so a partial run can be completed without losing earlier outputs.
+    with out_path.open("a" if args.only else "w", encoding="utf-8") as out:
         for q in questions:
             start = time.perf_counter()
-            r = assistant.ask(q["question"], q["lang"])
+            try:
+                r = assistant.ask(q["question"], q["lang"])
+            except RuntimeError as error:  # one stuck question must not stop the run
+                errors.append(q["qid"])
+                print(f"Q{q['qid']:>2} {q['type']:<6} ERROR {error}")
+                continue
             seconds.append(time.perf_counter() - start)
             refuse = q["type"] == "refuse"
             tp += refuse and r.refused
@@ -115,6 +125,8 @@ def main() -> int:
     print(f"abstention on not-in-corpus questions {pct(abstain)}")
     print(f"citation coverage of expected funds    {pct(coverage)}")
     print(f"median seconds per question            {statistics.median(seconds):.1f}")
+    if errors:
+        print(f"errors (not scored)                    {errors}")
     return 0
 
 
