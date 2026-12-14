@@ -120,3 +120,40 @@ def test_api_ask_uses_pipeline(monkeypatch):
         "citations": [{"document": "Alpha Renta FI (ES0000000001)", "page": 2}],
         "refused": False,
     }
+
+
+# GOAL:   the chunk after a hit (same page) is added, so a split fact isn't lost.
+# HOW:    two chunks on one page; the question matches only the first.
+# RESULT: both are passed to the model, the hit first; a chunk on another page isn't.
+def test_pipeline_adds_next_chunk_on_same_page():
+    chunks = [
+        {
+            "chunk_id": "F01-p2-1",
+            "fund_id": "F01",
+            "isin": "ES0000000001",
+            "page": 2,
+            "section": "risks",
+            "text": "Indicador de riesgo de Alpha Renta.",
+        },
+        {
+            "chunk_id": "F01-p2-2",
+            "fund_id": "F01",
+            "isin": "ES0000000001",
+            "page": 2,
+            "section": "risks",
+            "text": "Clase [4] en una escala de 7.",
+        },
+        {
+            "chunk_id": "F01-p3-1",
+            "fund_id": "F01",
+            "isin": "ES0000000001",
+            "page": 3,
+            "section": "costs",
+            "text": "Costes corrientes 1 %.",
+        },
+    ]
+    assistant = Assistant(BM25Index(chunks, fund_names=NAMES), NAMES, fake_chat())
+    result = assistant.ask("Indicador de riesgo de Alpha Renta", "es")
+    ids = [c["chunk_id"] for c in result.retrieved]
+    assert ids[:2] == ["F01-p2-1", "F01-p2-2"]
+    assert ids.count("F01-p2-2") == 1

@@ -27,7 +27,12 @@ never compute figures that are not in the passages.
 - Answer in {language}, even if the passages are in another language. Quote \
 figures exactly as written (percentages, euros, years, SRI x/7).
 - List in "sources" the numbers of every passage you used.
-- If the passages do not contain the answer, set "found" to false and leave \
+- For general questions (what a term means, how something works), explain it with \
+what the passages say, e.g. how a KID defines a risk class, and cite them.
+- Passage numbers in brackets like [1] are labels, not data: never copy them into \
+the answer. Figures written in brackets inside a passage (e.g. "clase de riesgo \
+[4]") are the value 4.
+- Only if the passages contain nothing relevant, set "found" to false and leave \
 "answer" empty.
 - Inform, never advise: do not say whether a fund is good, suitable or worth \
 buying. Do not predict returns; performance scenarios are not forecasts.

@@ -39,7 +39,7 @@ SYNONYMS: dict[str, list[str]] = {
     "risc": ["riesgo", "risk"],
     "riesgo": ["risk"],
     "risk": ["riesgo"],
-    "sri": ["indicador", "riesgo", "risk", "indicator"],
+    "sri": ["indicador", "riesgo", "risk", "indicator", "clase", "escala"],
     "cost": ["costes", "costs"],
     "costos": ["costes", "costs"],
     "costes": ["costs"],

@@ -20,6 +20,7 @@ from fund_doc_assistant.answer.generate import answer_question
 from fund_doc_assistant.answer.guard import REFUSALS, is_advice
 from fund_doc_assistant.answer.llm import ChatFn, ollama_chat
 from fund_doc_assistant.ingest.manifest import load_manifest
+from fund_doc_assistant.retrieve.bm25 import Hit
 from fund_doc_assistant.retrieve.build import build_retriever
 from fund_doc_assistant.retrieve.dense import DEFAULT_MODEL
 from fund_doc_assistant.retrieve.hybrid import Retriever
@@ -42,6 +43,8 @@ class Assistant:
 
     def __init__(self, retriever: Retriever, fund_names: dict[str, str], chat: ChatFn) -> None:
         self.retriever, self.fund_names, self.chat = retriever, fund_names, chat
+        # Position of every chunk, to find the one that follows a hit (same page).
+        self._index = {str(c["chunk_id"]): i for i, c in enumerate(retriever.chunks)}
 
     # GOAL:   build the assistant from files and environment variables.
     # HOW:    load chunks and manifest, build the retriever, connect the chat model.
@@ -65,9 +68,37 @@ class Assistant:
         )
         return cls(retriever, names, ollama_chat())
 
+    # GOAL:   don't lose a fact that sits just after the chunk that was found.
+    # HOW:    chunks are cut every ~900 characters, so a heading ("Indicador de riesgo")
+    #         and its figure ("clase de riesgo [4]") can land in consecutive chunks. For
+    #         each hit, add the next chunk of the same page right after it (no duplicates).
+    # RESULT: at most twice as many passages, in reading order around each hit.
+    def with_neighbours(self, hits: list[Hit]) -> list[Hit]:
+        chunks = self.retriever.chunks
+        out: list[Hit] = []
+        seen: set[str] = set()
+        for hit in hits:
+            group = [hit]
+            i = self._index.get(str(hit.chunk["chunk_id"]))
+            if i is not None and i + 1 < len(chunks):
+                nxt = chunks[i + 1]
+                same_page = (nxt["fund_id"], nxt["page"]) == (
+                    hit.chunk["fund_id"],
+                    hit.chunk["page"],
+                )
+                if same_page:
+                    group.append(Hit(nxt, hit.score))
+            for h in group:
+                cid = str(h.chunk["chunk_id"])
+                if cid not in seen:
+                    seen.add(cid)
+                    out.append(h)
+        return out
+
     # GOAL:   answer one question end to end.
     # HOW:    1) advice → fixed refusal, no retrieval; 2) retrieve 5 chunks per named
-    #         fund (8 when no fund is named, since the answer may span funds);
+    #         fund (8 when no fund is named, since the answer may span funds), plus
+    #         the chunk that follows each hit;
     #         3) grounded answer with citations.
     # RESULT: a Result with everything the API and the eval need.
     def ask(self, question: str, language: str) -> Result:
@@ -75,6 +106,6 @@ class Assistant:
         if advice:
             return Result(REFUSALS[language], [], True, True, [])
         k = 5 if find_funds(question, self.fund_names) else 8
-        hits = search(self.retriever, question, self.fund_names, k_per_fund=k)
+        hits = self.with_neighbours(search(self.retriever, question, self.fund_names, k_per_fund=k))
         answer = answer_question(question, language, hits, self.fund_names, self.chat)
         return Result(answer.text, answer.citations, False, answer.found, [h.chunk for h in hits])
