@@ -1,7 +1,7 @@
 # Eval for fund-doc-assistant (P1-M5).
 # PLAN: the full evaluation needs the KIDs (never committed) and local models (Ollama),
 # so it runs as its own workflow, not on every push:
-#   - weekly (Monday 03:00 UTC) on the dev set, to catch drift (new KIDs, model updates);
+#   - monthly (1st, 03:00 UTC) on the dev set, to catch drift (new KIDs, broken links, model updates);
 #   - on demand (Actions → Eval → Run workflow), choosing the set and the chat model.
 # Steps: fetch KIDs → chunks → Ollama + models (cached) → computed-comparison gold check
 # → retrieval eval (BM25 and dense) → answer eval → metrics in the job summary and as a
@@ -53,7 +53,7 @@ jobs:
           python scripts/build_chunks.py
           echo "KIDs fetched: $(ls data/pages | wc -l)" >> "$GITHUB_STEP_SUMMARY"
 
-      # GOAL: don't download ~5 GB of model weights every week. HOW: cache ~/.ollama.
+      # GOAL: don't download ~5 GB of model weights on every run. HOW: cache ~/.ollama.
       - uses: actions/cache@v4
         with:
           path: ~/.ollama/models

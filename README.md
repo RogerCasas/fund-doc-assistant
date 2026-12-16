@@ -117,6 +117,7 @@ With Docker:
 docker build -t fund-doc-assistant .
 docker run -p 8000:8000 fund-doc-assistant
 ```
+The image holds only the app: `/health`, `/` and `/docs` work as is, while `/ask` returns 503 until it can reach the built corpus and Ollama, e.g. `docker run -p 8000:8000 -v %cd%\data:/app/data -e FDA_DATA_DIR=/app/data -e OLLAMA_URL=http://host.docker.internal:11434 fund-doc-assistant` (CMD; use `$(pwd)` on Linux/macOS).
 
 ## Limitations & compliance
 - **Educational portfolio project. Not investment advice.** Answers can be wrong; always check the official KID. The assistant informs; suitability is assessed by a bank under MiFID II.
