@@ -38,7 +38,7 @@ def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
 
 
-# GOAL:   a page a person can use without /docs (the demo GIF is recorded here).
+# GOAL:   a page a person can use without /docs.
 # HOW:    return the static page from web.py; it calls POST /ask from the browser.
 # RESULT: GET / → the demo page.
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)

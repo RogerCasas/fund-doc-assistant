@@ -2,7 +2,7 @@
 # PLAN: on every push and pull request →
 #   job "test":   set up Python, install the package with dev tools, run ruff (lint + format check) and pytest.
 #   job "docker": build the image and smoke-test it by calling /health inside the running container.
-#   (the full eval with KIDs and local models runs in eval.yml: weekly and on demand.)
+#   (the full eval with KIDs and local models runs in eval.yml: monthly and on demand.)
 
 name: CI
 
