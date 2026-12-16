@@ -40,7 +40,7 @@ def run() -> list[tuple[str, bool, str]]:
     by_isin = {f.isin: f.fund_id for f in funds}
     figures = load_key_figures(DATA / "kid_fields.csv", funds)
     questions = {}
-    for file in ("questions.csv", "heldout.csv", "heldout2.csv"):
+    for file in ("questions.csv", "heldout.csv", "heldout2.csv", "heldout3.csv"):
         for q in csv.DictReader((DATA / "eval" / file).open(encoding="utf-8")):
             questions[q["qid"]] = q
     results = []

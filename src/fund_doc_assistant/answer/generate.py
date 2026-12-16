@@ -134,6 +134,21 @@ def is_label_only(text: str, labels: dict[int, tuple[str, int]]) -> bool:
     return len(re.findall(r"\w{3,}", rest)) < 3
 
 
+# Answers must be in Catalan, Spanish or English. A 7B model sometimes switches to
+# Chinese on long or conceptual answers (dev Q49, held-out 3 Q320); any CJK, Cyrillic,
+# Arabic or Hebrew character marks a wrong-script answer.
+WRONG_SCRIPT_RE = re.compile(r"[\u0400-\u04ff\u0590-\u06ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
+def wrong_script(text: str) -> bool:
+    return bool(WRONG_SCRIPT_RE.search(text))
+
+
+LANGUAGE_HINT = (
+    "\n\nYour previous answer was not in {language}. Answer again, only in {language}, "
+    "using only facts from the passages."
+)
+
 RETRY_HINT = (
     "\n\nYour previous answer only named a document. Write the actual fact from the "
     "passages (the figure, date or rule) in a full sentence."
@@ -141,7 +156,8 @@ RETRY_HINT = (
 
 
 # GOAL:   answer one question from retrieved chunks.
-# HOW:    one structured LLM call (one retry if it only names a document); map passage
+# HOW:    one structured LLM call (one retry if it only names a document, one if it is
+#         in the wrong script); map passage
 #         numbers to (document, page), dedupe, drop unknown numbers; empty or
 #         not-found answers become the fixed text.
 # RESULT: an Answer; found=False means the corpus doesn't hold the answer.
@@ -160,6 +176,12 @@ def answer_question(
         result = chat(system, user + RETRY_HINT, SCHEMA)
         text = clean_markers(str(result.get("answer", "")), len(labels), context)
         if is_label_only(text, labels):
+            return Answer(NOT_FOUND[language], [], False)
+    if text and wrong_script(text):
+        # One retry in the right language, then the honest fixed answer.
+        result = chat(system, user + LANGUAGE_HINT.format(language=LANG_NAME[language]), SCHEMA)
+        text = clean_markers(str(result.get("answer", "")), len(labels), context)
+        if wrong_script(text):
             return Answer(NOT_FOUND[language], [], False)
     if not result.get("found") or not text:
         return Answer(NOT_FOUND[language], [], False)

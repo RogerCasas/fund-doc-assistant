@@ -490,3 +490,25 @@ def test_heldout2_gaps():
     )
     assert family and all(f in {"F12", "F13", "F15", "F17", "F19"} for f in family)
     assert not is_comparison("Explica què són els costos corrents dels fons del corpus.", [])
+
+
+# GOAL:   an answer in the wrong script (Chinese, held-out 3 Q320) is retried once in the
+#         asked language, and replaced by the fixed not-found text if it happens again.
+# RESULT: two model calls; Latin-script second reply kept; a second CJK reply → not found.
+def test_wrong_script_answer_is_retried():
+    replies = [
+        {"found": True, "answer": "在极端市场情况下", "sources": [1]},
+        {"found": True, "answer": "The stress scenario shows extreme markets.", "sources": [1]},
+    ]
+
+    def chat(system, user, schema):
+        return replies.pop(0)
+
+    answer = answer_question("What is the stress scenario?", "en", hits(), NAMES, chat)
+    assert answer.text.startswith("The stress scenario") and not replies
+
+    def chat_cjk(system, user, schema):
+        return {"found": True, "answer": "不利情景", "sources": [1]}
+
+    answer = answer_question("What is the stress scenario?", "en", hits(), NAMES, chat_cjk)
+    assert answer.text == NOT_FOUND["en"] and not answer.found

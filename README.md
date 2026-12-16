@@ -21,18 +21,22 @@ Inspired by public announcements of AI fund assistants for private bankers. Not 
 - **Advice guardrail:** questions about what *you* should buy, sell or hold get a fixed refusal and a pointer to a banker; questions about risks and costs are answered.
 - **Honest "not found":** past returns, NAVs, holdings and funds with no KID in the corpus get a fixed "not in the documents" answer instead of a guess.
 - **Evaluation in CI:** lint, 40+ tests and a gold check of the computed comparisons on every push; a scheduled GitHub Actions job fetches the KIDs, starts Ollama on the runner and runs the full retrieval and answer evals.
-- FastAPI (`POST /ask` and a one-page demo), Docker, MIT licence.
+- FastAPI (`POST /ask` and a one-page web front end at `/`), Docker, MIT licence.
 
 ## Result
 On **20 fresh questions written after the system was frozen** (held-out 3, never used to decide a fix), graded by hand:
 
-_First run pending (milestone 6)._
+| Question type | Correct | What it checks |
+|---|---|---|
+| Facts about one fund | **10 / 10** | SRI, holding period, costs, fees, depositary, manager, product warnings |
+| Comparisons and rankings | **3 / 3** | computed from the checked figures, every fund cited |
+| Requests for personal advice refused | **3 / 3** | with no false refusals on the other 17 |
+| "Not in the documents" when it should | **2 / 3** | missed: a fund that isn't in the corpus at all got an off-topic summary |
+| Explanation question | **0 / 1** | answered in Chinese, mixing two scenarios |
 
-Retrieval finds the right fund every time (fund recall 1.00) and the right section 95–100% of the time. Answers take a median of about 15 s per question on a laptop CPU.
+Every answer cited the expected fund (citation coverage 1.00). The two misses are listed under *Limitations*; the Chinese answer led to a general guard (retry in the asked language, else "not found") added after this run, so this table is the score *before* it.
 
-## Demo
-_GIF coming with milestone 6._
-
+Retrieval finds the right fund every time (fund recall 1.00) and the right section 95–100% of the time. Answers take a median of 15–33 s per question on a laptop CPU, depending on load.
 
 ## How it works
 ```
@@ -80,6 +84,8 @@ Answers over time (qwen2.5:7b). Automatic metrics, except "key fact", which is g
 | held-out | **end of M4** | **1.00 / 1.00** | **0.50** (n=2) | **1.00** | **0.93** (13/14, graded by hand) | 17 |
 | dev | first CI run (GitHub runner, CPU) | 1.00 / 1.00 | 0.83 | 0.95 | – | 132 |
 | held-out 2 | **end of M5** (fresh set, first run) | **1.00 / 1.00** | **0.33** (n=3) | **0.93** | **0.79** (11/14, graded by hand) | 17 |
+| dev | after the M5 fixes | 1.00 / 1.00 | 0.83 | 1.00 | – | 15 |
+| held-out 3 | **public number** (fresh set, first run) | **1.00 / 1.00** | **0.67** (n=3) | **1.00** | **0.93** (13/14, graded by hand) | 33 |
 
 
 ## Run it locally
@@ -114,10 +120,10 @@ docker run -p 8000:8000 fund-doc-assistant
 
 ## Limitations & compliance
 - **Educational portfolio project. Not investment advice.** Answers can be wrong; always check the official KID. The assistant informs; suitability is assessed by a bank under MiFID II.
-- **Small, fixed corpus:** 24 KIDs read in December 2026. Three funds in the manifest have no KID yet (two Fidelity index funds and Amundi MSCI EM); questions about them, or about any fund not listed, get "not in the corpus".
+- **Small, fixed corpus:** 24 KIDs read in December 2026. Three funds in the manifest have no KID yet (two Fidelity index funds and Amundi MSCI EM); questions about them get "no key information document in the corpus". A fund that isn't in the manifest at all is not recognised as such: the assistant may answer with a vague summary of other funds instead of saying it doesn't know it.
 - **Comparison figures come from a hand-checked table** (`data/kid_fields.csv`). It must be re-checked when a KID is updated (usually once a year).
 - **Performance-scenario tables** come out of the PDFs with scrambled columns, so scenario figures in free-text answers can mix holding periods.
-- **Language:** answers sometimes slip from Catalan into Spanish, and a long explanation was once given in the wrong language.
+- **Language:** answers sometimes slip from Catalan into Spanish, and long explanations twice came out in the wrong language (once in Chinese); a wrong-script answer is now retried once and otherwise replaced by "not found". In Catalan and Spanish comparison lines, fee descriptions from the figures table stay in English ("up to 4.50%…").
 - **Edge cases still missed on the dev set:** a definition question ("What does an SRI of 5 mean?") can come back as "not found"; asked for current holdings, it describes the asset mix from the KID instead of saying holdings aren't in it.
 - **Not reproducible to the byte:** the same model at temperature 0 gives slightly different answers on a different CPU or Ollama build; CI and laptop scores differ by one question.
 - **Data and terms of use:** only public documents, linked to their official sources; the documents remain their issuers' property and are not redistributed (the repo ships a manifest and a fetch script). Evaluation outputs that contain KID text stay local and git-ignored.
