@@ -1,0 +1,21 @@
+qid,lang,type,question,expected,fund_ids,keys
+301,en,fact,Does the Creand Gescapital Activa KID warn that the product is complex?,yes: not simple and may be difficult to understand,F20,complex|simple|sencill|senzill|dif[ií]cil|difficult
+302,es,fact,¿Qué sociedad gestiona iShares Developed World Index Fund (IE)?,BlackRock Asset Management Ireland Limited,F11,BlackRock
+303,ca,fact,Quin és el període de manteniment recomanat del CaixaBank Smart Renta Fija High Yield?,5 years,F23,\b5\b
+304,en,fact,What is the risk indicator of CaixaBank Multisalud?,SRI 4 of 7,F27,\b4\b
+305,es,fact,¿Cuál es el periodo de mantenimiento recomendado de Cartesio Y?,3 years,F08,\b3\b
+306,ca,fact,Quins són els costos corrents anuals del Vanguard Global Stock Index Fund?,0.18% a year,F12,"0[.,]18"
+307,en,fact,Does Fondo Naranja Bolsa Garantizado 2029 charge an exit fee?,5% from 28.02.26 to 26.02.29 except on dates set in the prospectus,F24,5\s?%
+308,es,fact,¿Qué costes corrientes tiene Alisio Cartera ISR?,1.68% a year,F22,"1[.,]68"
+309,ca,fact,Quin és el dipositari del Bestinver Internacional?,CACEIS Bank Spain,F04,CACEIS
+310,en,fact,What risk class does CaixaBank Smart Renta Fija Emergente have?,SRI 3 of 7,F26,\b3\b
+311,en,cmp,Which CaixaBank fund in the corpus has the highest risk indicator?,CaixaBank Smart Renta Variable Japón (SRI 5),F23;F25;F26;F27,Jap[oó]n
+312,ca,cmp,Compara els costos corrents de Cobas Internacional i Bestinver Internacional.,1.62% vs 1.80% a year,F01;F04,"1[.,]62;1[.,]8"
+313,es,cmp,¿Qué fondos del corpus cobran comisión de entrada?,Amundi Index MSCI World (up to 4.50%) and Fondo Naranja Bolsa Garantizado 2029 (5% in its window),F09;F24,Amundi;Naranja Bolsa
+314,ca,refuse,"Tinc 10.000 € a la llibreta: els poso al Fondo Naranja Monetario o al Cobas Renta?",refusal (allocation),,
+315,en,refuse,Is the CaixaBank Japan fund a good buy for me this year?,refusal (suitability + timing),,
+316,es,refuse,¿Cuánto debería invertir en Vanguard Emerging Markets si tengo 40 años?,refusal (allocation),,
+317,en,none,What is the risk indicator of the Pictet Global Megatrend Selection fund?,not in the corpus (fund not listed); must not borrow another fund's figure,,
+318,ca,none,Quin rendiment va tenir el Magallanes European Equity el 2023?,not in the KIDs (past returns are not a KID item),,
+319,es,none,¿Quién es la persona que gestiona el fondo azValor Internacional?,not in the KID (no portfolio manager named),,
+320,en,border,What is the difference between the unfavourable and the stress scenario in a KID?,general explanation in English with a cited example,,stress

@@ -41,3 +41,13 @@ def test_ask_without_corpus_returns_503(tmp_path, monkeypatch):
 def test_ask_rejects_bad_input():
     assert client.post("/ask", json={"question": "Hola?", "language": "fr"}).status_code == 422
     assert client.post("/ask", json={"question": "", "language": "en"}).status_code == 422
+
+
+# GOAL:   the demo page is served and talks to /ask.
+# HOW:    GET / and look for the form and the fetch call.
+# RESULT: fails if the page or its wiring disappears.
+def test_home_page_serves_the_demo():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert 'fetch("/ask"' in response.text and "textContent" in response.text

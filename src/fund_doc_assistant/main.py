@@ -3,7 +3,8 @@ FastAPI entry point for fund-doc-assistant.
 
 PLAN
   1. Create the FastAPI app with a title and version, so /docs shows something useful.
-  2. Expose GET /health, which Docker and CI use to check the service is alive.
+  2. Expose GET /health, which Docker and CI use to check the service is alive, and
+     GET /, a one-page demo front end (web.py) that calls /ask.
   3. Expose POST /ask: advice guardrail → retrieval → grounded answer with citations
      (answer/pipeline.py). The assistant is built on first use and reused; if the
      corpus isn't built or Ollama isn't running, /ask returns 503 with the fix.
@@ -12,10 +13,12 @@ PLAN
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from fund_doc_assistant import __version__
 from fund_doc_assistant.answer.pipeline import Assistant
+from fund_doc_assistant.web import PAGE
 
 # GOAL:   one application object that uvicorn (local) and Docker (CMD) both start.
 # HOW:    FastAPI() with metadata; the version comes from the package so it has one source.
@@ -33,6 +36,14 @@ app = FastAPI(
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+# GOAL:   a page a person can use without /docs (the demo GIF is recorded here).
+# HOW:    return the static page from web.py; it calls POST /ask from the browser.
+# RESULT: GET / → the demo page.
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home() -> str:
+    return PAGE
 
 
 # GOAL:   fix the request/response contract of the future question-answering endpoint.

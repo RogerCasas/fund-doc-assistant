@@ -16,7 +16,7 @@ TYPES = {"fact", "cmp", "refuse", "none", "border"}
 def test_heldout_sets_are_well_formed():
     funds = {r["fund_id"] for r in csv.DictReader(MANIFEST.open(encoding="utf-8"))}
     seen: set[str] = set()
-    for name in ("heldout.csv", "heldout2.csv"):
+    for name in ("heldout.csv", "heldout2.csv", "heldout3.csv"):
         rows = list(csv.DictReader((EVAL / name).open(encoding="utf-8")))
         assert len(rows) == 20, name
         for r in rows:

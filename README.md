@@ -1,30 +1,64 @@
 # fund-doc-assistant
 
 [![CI](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/ci.yml)
+[![Eval](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/eval.yml/badge.svg)](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/eval.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> 🚧 Work in progress. Milestone 5 of 6: answers with citations, advice refusal and computed comparisons; the evaluation runs in GitHub Actions. Next: a demo and the public release.
+A question-answering assistant over public investment-fund documents (PRIIPs KIDs), in **Catalan, Spanish and English**, that cites document and page, computes comparisons exactly, and refuses personal investment advice. It runs entirely on a laptop with open models: no API key, no cost per question.
+
+I built it to understand how the AI fund assistants that private banks are announcing for their bankers work, and what it takes to make one trustworthy: retrieval you can measure, figures that don't drift, and a clear line between informing and advising.
 
 ## The business problem
-Bankers and clients ask simple, factual questions about investment funds: how risky is it, what does it cost, how long should I hold it? The answers sit in regulatory documents (PRIIPs KIDs) that are short but dense, and they come in several languages. In Andorra and Catalonia people ask those questions in Catalan, Spanish or English. The assistant must **inform, never advise**.
+Bankers and clients ask simple, factual questions about investment funds: how risky is it, what does it cost, how long should I hold it? The answers sit in regulatory documents (PRIIPs KIDs) that are short but dense, and they come in several languages. In Andorra and Catalonia people ask those questions in Catalan, Spanish or English. The assistant must **inform, never advise** (MiFID II).
 
 Inspired by public announcements of AI fund assistants for private bankers. Not affiliated with any bank.
 
-## What I built (planned)
-- Questions in **Catalan, Spanish or English** over **27 public fund KIDs** from 15 managers. The KIDs are fetched from the CNMV public register and are not stored in this repo.
-- **Every answer cites document and page.**
-- **Comparisons and corpus-wide questions** (costs, fees, risk indicator, holding period, income policy), computed in code from a hand-checked table so the numbers stay exact.
-- **Advice refusal:** questions that ask for a personal recommendation get a polite refusal and a pointer to a banker (MiFID II: information vs advice).
-- **Runs fully local and free:** retrieval and answers use open models through [Ollama](https://ollama.com) (bge-m3 embeddings, a 7–8B chat model). No API key, and no document text leaves the machine.
-- FastAPI + Docker. GitHub Actions runs lint, tests and the evaluation on every push.
+## What I built
+- **24 public fund KIDs** from 14 managers (Spanish, Irish and Luxembourg funds), fetched from the CNMV public register and the managers' sites by a script. The documents are not stored in this repo.
+- **Retrieval:** section-aware chunks with page numbers; dense embeddings (bge-m3) with **fund-name routing**, chosen over BM25 and hybrid by measurement.
+- **Grounded answers with citations:** a local 7B model (qwen2.5 via Ollama) answers only from numbered passages in a JSON schema; citations are mapped to document and page **by code**, not written by the model.
+- **Comparisons computed in code:** "which bond funds have SRI 2 or less?" The model only turns the question into a small query; Python filters and sorts a table of figures checked by hand against each KID, so the numbers never pass through the model.
+- **Advice guardrail:** questions about what *you* should buy, sell or hold get a fixed refusal and a pointer to a banker; questions about risks and costs are answered.
+- **Honest "not found":** past returns, NAVs, holdings and funds with no KID in the corpus get a fixed "not in the documents" answer instead of a guess.
+- **Evaluation in CI:** lint, 40+ tests and a gold check of the computed comparisons on every push; a scheduled GitHub Actions job fetches the KIDs, starts Ollama on the runner and runs the full retrieval and answer evals.
+- FastAPI (`POST /ask` and a one-page demo), Docker, MIT licence.
 
-## Results
+## Result
+On **20 fresh questions written after the system was frozen** (held-out 3, never used to decide a fix), graded by hand:
+
+_First run pending (milestone 6)._
+
+Retrieval finds the right fund every time (fund recall 1.00) and the right section 95–100% of the time. Answers take a median of about 15 s per question on a laptop CPU.
+
+## Demo
+_GIF coming with milestone 6._
+
+
+## How it works
+```
+question ─► advice guardrail ──(advice)──► fixed refusal + "talk to your banker"
+               │
+               ├─(past return / fund with no KID)──► fixed "not in the documents"
+               │
+               ├─(comparison)─► model parses → {fields, bounds, order} ─► Python filters the
+               │                checked key-figures table ─► answer + one citation per fund
+               │
+               └─► retrieval (fund routing + bge-m3) ─► passages + key-figures line
+                     ─► qwen2.5 answers in JSON ─► code maps citations to document/page
+```
+
+## Evaluation details
+Three kinds of question sets, kept apart on purpose:
+- **dev** (`data/eval/questions.csv`, 50 questions): used to find and fix problems, so its scores are optimistic.
+- **held-out** sets (`heldout.csv`, `heldout2.csv`, `heldout3.csv`, 20 each): written later, frozen, and run once as the honest number. Once a set's failures have been studied it is "spent", and the next milestone gets a fresh one.
+- **gold comparisons** (`compare_gold.csv`): the deterministic part (comparison routing, filters, sorting) checked on every push with no model.
+
 How the evaluation runs:
-- **On every push** (CI, no model, no KIDs): lint, unit tests and a gold check of the computed comparisons (`scripts/eval_compare.py`, 17 questions).
-- **Weekly and on demand** (GitHub Actions → *Eval*): fetches the KIDs from their public sources, starts Ollama on the runner, and runs the retrieval and answer evals. The metrics appear on the run page and as a JSON artifact; no KID text or answer leaves the runner.
-- **Locally**: the same scripts, faster on a laptop (see *Run it locally*).
+- **On every push** (CI, no model, no KIDs): lint, unit tests and the gold comparison check.
+- **Monthly and on demand** (GitHub Actions → *Eval*): fetches the KIDs from their public sources, starts Ollama on the runner, and runs the retrieval and answer evals. The metrics appear on the run page and as a JSON artifact; no KID text or answer leaves the runner. The runner has no GPU, so the 50 dev questions take about 80 minutes (132 s each).
+- **Locally**: the same scripts, about 9× faster on a laptop.
 
-Retrieval check (M3, 24 KIDs, 29 questions, k = 5 per fund). "Tune" = the 20 questions used to tune the BM25 term map; "held-out" = 9 added afterwards (7 name no fund). Embeddings: bge-m3 (quantised GGUF, 437 MB, from Hugging Face) via Ollama, run locally.
+Retrieval (24 KIDs, 29 questions, k = 5 per fund). "Tune" = the 20 questions used to tune the BM25 term map; "held-out" = 9 added afterwards.
 
 | Retriever | Fund routing | Fund recall | Section hit (tune) | Section hit (held-out) |
 |---|---|---|---|---|
@@ -35,9 +69,8 @@ Retrieval check (M3, 24 KIDs, 29 questions, k = 5 per fund). "Tune" = the 20 que
 | Hybrid (RRF) | no | 0.98 | 0.85 | 0.89 |
 | Hybrid (RRF) | yes | 1.00 | 0.95 | 0.89 |
 
-Dense retrieval with fund routing is the default for now: it matches the best score on the tuning questions and is the only one to get every held-out question, with no hand-written term map. Plain RRF fusion did not help here. The held-out set is small (one question = 0.11), so this is re-checked on the full 50-question eval.
 
-Answer check (M4, qwen2.5:7b via Ollama on a laptop CPU). Two question sets: **dev** (50 questions, used to find and fix problems, so its scores are optimistic) and **held-out** (20 questions written later and frozen, never used to decide a fix; the honest number).
+Answers over time (qwen2.5:7b). Automatic metrics, except "key fact", which is graded by hand because the automatic regex check twice passed a wrong answer.
 
 | Set | Run | Refusal precision / recall | "Not in the documents" when it should | Cites the expected fund | Key fact correct | Median s / question |
 |---|---|---|---|---|---|---|
@@ -48,14 +81,6 @@ Answer check (M4, qwen2.5:7b via Ollama on a laptop CPU). Two question sets: **d
 | dev | first CI run (GitHub runner, CPU) | 1.00 / 1.00 | 0.83 | 0.95 | – | 132 |
 | held-out 2 | **end of M5** (fresh set, first run) | **1.00 / 1.00** | **0.33** (n=3) | **0.93** | **0.79** (11/14, graded by hand) | 17 |
 
-The first CI run ([Eval workflow](https://github.com/RogerCasas/fund-doc-assistant/actions/workflows/eval.yml), 2026-12-14) fetched 24 of 27 KIDs, got the 14 computed comparisons right and matched the laptop on retrieval (dense + routing: fund recall 1.00, section hit 0.95 / 1.00). Answers match except one not-in-the-documents question that was answered anyway; the same model on a different CPU and Ollama build does not give byte-identical output even at temperature 0. The GitHub runner has no GPU, so the dev set takes about 80 minutes (132 s per question), which is why the answer eval runs weekly and not on every push.
-
-The held-out misses: asked for funds with SRI *equal to* 5, it listed every fund with its SRI instead of filtering (the query only supports "or less" / "or more" bounds), and a 2024 return (not in a KID) was answered with a performance scenario. The automatic key-fact check passed the first one because the right names were in the long list; a reminder that cheap metrics need a human look. Both gaps are general and go to the next milestone, which also needs fresh held-out questions, since these 20 have now been looked at. That fresh set is `data/eval/heldout2.csv` (20 new questions, frozen before any run, including funds with no KID in the corpus and a long Catalan answer); its first run is the honest number for M5. Graded by hand: all 10 single-fund facts right; the misses were questions about funds with no KID in the corpus answered with a look-alike fund's figures (Fidelity S&P 500 → Vanguard U.S. 500), a success fee (*comissió d'èxit*) read as an exit fee once accents were stripped, no filter for a fund family ("Vanguard funds"), and an "explain…" question sent to the comparison table. All four are fixed in general form (the next set of fresh questions will show whether the fixes hold).
-
-What made the difference: comparisons ("which bond funds have SRI 2 or less?") are **computed in code**. The model only turns the question into a small query, and Python filters and sorts a table of figures checked by hand against each KID, so the numbers never pass through the model. Known gaps: performance-scenario tables come out of the PDFs with scrambled columns, so scenario figures can be wrong. Answers in Catalan sometimes slip into Spanish.
-
-## Demo
-_Coming in milestone 6: a 2-minute GIF._
 
 ## Run it locally
 ```bash
@@ -78,8 +103,8 @@ ollama pull qwen2.5:7b             # ~4.7 GB; any Ollama chat model works (set O
 set FDA_EMBED_MODEL=hf.co/gpustack/bge-m3-gguf   # only if you pulled bge-m3 from Hugging Face
 python scripts/ask.py "Quin és l'indicador de risc de Cobas Renta?" --lang ca
 python scripts/eval_answers.py     # 50 questions: refusal precision/recall, abstention, citations, speed
-python scripts/eval_answers.py --set heldout   # 20 frozen questions never used to tune anything: the honest score
-uvicorn fund_doc_assistant.main:app   # POST /ask at http://localhost:8000/docs
+python scripts/eval_answers.py --set heldout3  # 20 frozen questions never used to tune anything: the honest score
+uvicorn fund_doc_assistant.main:app   # demo page at http://localhost:8000, API at /docs
 ```
 With Docker:
 ```bash
@@ -88,8 +113,14 @@ docker run -p 8000:8000 fund-doc-assistant
 ```
 
 ## Limitations & compliance
-- Educational portfolio project. **Not investment advice.** Answers can be wrong; always check the official KID.
-- Uses only public documents, with links to their official sources. The documents remain their issuers' property and are not redistributed here.
+- **Educational portfolio project. Not investment advice.** Answers can be wrong; always check the official KID. The assistant informs; suitability is assessed by a bank under MiFID II.
+- **Small, fixed corpus:** 24 KIDs read in December 2026. Three funds in the manifest have no KID yet (two Fidelity index funds and Amundi MSCI EM); questions about them, or about any fund not listed, get "not in the corpus".
+- **Comparison figures come from a hand-checked table** (`data/kid_fields.csv`). It must be re-checked when a KID is updated (usually once a year).
+- **Performance-scenario tables** come out of the PDFs with scrambled columns, so scenario figures in free-text answers can mix holding periods.
+- **Language:** answers sometimes slip from Catalan into Spanish, and a long explanation was once given in the wrong language.
+- **Edge cases still missed on the dev set:** a definition question ("What does an SRI of 5 mean?") can come back as "not found"; asked for current holdings, it describes the asset mix from the KID instead of saying holdings aren't in it.
+- **Not reproducible to the byte:** the same model at temperature 0 gives slightly different answers on a different CPU or Ollama build; CI and laptop scores differ by one question.
+- **Data and terms of use:** only public documents, linked to their official sources; the documents remain their issuers' property and are not redistributed (the repo ships a manifest and a fetch script). Evaluation outputs that contain KID text stay local and git-ignored.
 - No personal data, no bank logos, no affiliation with any financial institution.
 
 ## License
