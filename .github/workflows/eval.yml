@@ -13,13 +13,13 @@ name: Eval
 
 on:
   schedule:
-    - cron: "0 3 * * 1"
+    - cron: "0 3 1 * *"  # monthly (1st, 03:00 UTC): KIDs change about once a year
   workflow_dispatch:
     inputs:
       sets:
         description: "Question sets to run"
         type: choice
-        options: [dev, heldout, both]  # heldout = the current frozen set (heldout2)
+        options: [dev, heldout, both]  # heldout = the current frozen set (heldout3)
         default: dev
       model:
         description: "Ollama chat model"
@@ -83,7 +83,7 @@ jobs:
 
       - name: Answers (held-out)
         if: env.SETS == 'heldout' || env.SETS == 'both'
-        run: python scripts/eval_answers.py --set heldout2 --json results/answers_heldout2.json
+        run: python scripts/eval_answers.py --set heldout3 --json results/answers_heldout3.json
 
       - name: Summary
         if: always()

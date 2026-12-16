@@ -9,7 +9,8 @@ QUESTION SETS
            the end of M4, so it is now "spent": kept for comparison, no longer the honest number.
   heldout2 data/eval/heldout2.csv (20 new Qs, frozen 2026-12-14). Its first run is the
            honest end-of-M5 number; its failures were then studied, so it is spent too.
-           The next honest number needs a fresh set (heldout3).
+  heldout3 data/eval/heldout3.csv (20 new Qs, frozen 2026-12-16, M6). Never used to decide a
+           fix; its first run is the public number in the README.
 
 PLAN
   For every question in data/eval/questions.csv: ask, time it, save the output to
@@ -24,7 +25,7 @@ PLAN
     - key-fact accuracy (held-out sets only): every ";"-separated regex in the keys column
       must appear in the answer (a cheap check that the figure or name is right);
     - median seconds per question (local models are slow on CPU; worth knowing).
-  Run:  python scripts/eval_answers.py  [--set heldout2]  [--only 1,19,24]  [--json m.json]
+  Run:  python scripts/eval_answers.py  [--set heldout3]  [--only 1,19,24]  [--json m.json]
 """
 
 import argparse
@@ -56,7 +57,12 @@ def expected_funds() -> dict[str, list[str]]:
 # HOW:    Assistant.ask per question; cited fund ids are read from the "(ISIN)" label.
 # RESULT: metrics on stdout, raw outputs in data/eval/answers_<model>.jsonl.
 # Question sets: name -> file in data/eval/.
-SETS = {"dev": "questions.csv", "heldout": "heldout.csv", "heldout2": "heldout2.csv"}
+SETS = {
+    "dev": "questions.csv",
+    "heldout": "heldout.csv",
+    "heldout2": "heldout2.csv",
+    "heldout3": "heldout3.csv",
+}
 
 
 def main() -> int:
